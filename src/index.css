@@ -241,11 +241,11 @@ body,
   font-weight: 400;
   letter-spacing: -0.015em;
   line-height: 1.18;
-  color: rgba(255, 255, 255, 0.96);
+  color: color-mix(in srgb, var(--lyric-accent) 22%, #ffffff);
   transform: scale(calc(1 + var(--beat, 0) * 0.055));
-  transition: transform 0.06s linear;
+  transition: transform 0.06s linear, color 0.4s ease;
   text-shadow:
-    3px 3px 0 rgba(0, 0, 0, 0.9),
+    3px 3px 0 color-mix(in srgb, var(--lyric-bg, #000) 88%, #000),
     0 8px 32px rgba(0, 0, 0, 0.78);
 }
 
@@ -275,7 +275,8 @@ body,
 }
 
 .lyric-word.is-revealed {
-  opacity: 0.9;
+  opacity: 0.92;
+  color: color-mix(in srgb, var(--lyric-primary) 42%, #ffffff);
   transform: translateY(0) scale(1);
 }
 
@@ -722,7 +723,7 @@ body,
 .scroll-line.is-prev,
 .scroll-line.is-next {
   font-size: clamp(1.05rem, 1.8vw, 1.55rem);
-  color: rgba(255, 255, 255, 0.36);
+  color: color-mix(in srgb, var(--lyric-primary) 34%, rgba(255, 255, 255, 0.42));
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
 }
 
@@ -733,9 +734,9 @@ body,
 
 .scroll-line.is-current {
   font-size: clamp(2rem, 3.8vw, 3.3rem);
-  color: rgba(255, 255, 255, 0.96);
+  color: color-mix(in srgb, var(--lyric-accent) 22%, #ffffff);
   text-shadow:
-    3px 3px 0 #000,
+    3px 3px 0 color-mix(in srgb, var(--lyric-bg, #000) 88%, #000),
     0 10px 32px rgba(0, 0, 0, 0.8);
   animation: lyricRise 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1315,26 +1316,84 @@ body,
 }
 
 .ae-canvas-stage.is-dark {
-  background: #050507;
-  --ae-bg: #050507;
+  background: var(--reel-bg, #070709);
+  --ae-bg: var(--reel-bg, #070709);
   --ae-ink: var(--reel-primary);
   --ae-ink-strong: var(--reel-accent);
 }
 
 .ae-canvas-stage.is-inverted {
-  background: var(--reel-primary);
-  --ae-bg: var(--reel-primary);
-  --ae-ink: #070709;
-  --ae-ink-strong: #050507;
+  background: var(--ae-inv-bg, var(--reel-primary));
+  --ae-bg: var(--ae-inv-bg, var(--reel-primary));
+  --ae-ink: var(--ae-inv-ink, #09090b);
+  --ae-ink-strong: var(--ae-inv-accent, #050507);
 }
 
 .ae-canvas-stage.is-inverted .reels-top-progress {
-  background: rgba(7, 7, 9, 0.14);
+  background: color-mix(in srgb, var(--ae-inv-ink, #09090b) 16%, transparent);
 }
 
 .ae-canvas-stage.is-inverted .reels-top-progress-fill {
-  background: #070709;
+  background: var(--ae-inv-ink, #09090b);
   box-shadow: none;
+}
+
+/* Official Music Video Subtle Atmospheric Backdrop */
+.mv-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mv-backdrop.mv-mode-type-dark {
+  z-index: 0;
+}
+
+.mv-backdrop.mv-mode-type-dark.is-ready {
+  opacity: 0.24;
+}
+
+.mv-backdrop.mv-mode-type-inverted {
+  z-index: 0;
+  mix-blend-mode: multiply;
+}
+
+.mv-backdrop.mv-mode-type-inverted.is-ready {
+  opacity: 0.15;
+}
+
+.mv-backdrop.mv-mode-webgl {
+  z-index: 2;
+  mix-blend-mode: screen;
+}
+
+.mv-backdrop.mv-mode-webgl.is-ready {
+  opacity: 0.22;
+}
+
+.mv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.04);
+  filter: saturate(0.84) contrast(1.06) blur(1.5px);
+}
+
+.mv-backdrop.mv-mode-type-inverted .mv-video {
+  filter: grayscale(0.55) contrast(1.12) blur(1.5px);
+}
+
+.mv-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 25%, var(--mv-tint, #050507) 92%),
+    linear-gradient(180deg, color-mix(in srgb, var(--mv-tint, #050507) 42%, transparent) 0%, transparent 30%, color-mix(in srgb, var(--mv-tint, #050507) 58%, transparent) 100%);
 }
 
 /* Keep bottom HUD crisp and high-contrast when Type scene flips to bright inverted color */
@@ -1348,6 +1407,7 @@ body,
 .ae-camera-viewport {
   position: fixed;
   inset: 0;
+  z-index: 2;
   overflow: hidden;
   display: flex;
   align-items: center;

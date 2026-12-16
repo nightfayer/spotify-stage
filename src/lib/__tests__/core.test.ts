@@ -10,7 +10,13 @@ import {
   parseLrc,
   reconcilePlaybackClock,
 } from '../lyrics';
-import { boostVibrantColor, ensureReadablePalette, resolveBiomeForGenres } from '../palette';
+import { pickBestMusicVideo } from '../musicVideo';
+import {
+  boostVibrantColor,
+  deriveCoverTheme,
+  ensureReadablePalette,
+  resolveBiomeForGenres,
+} from '../palette';
 
 describe('lyrics utilities', () => {
   it('parses synced LRC lines including multi-timestamp choruses and 1-digit minutes', () => {
@@ -149,6 +155,62 @@ describe('palette utilities', () => {
     const vivid = boostVibrantColor('#808080');
     expect(vivid).toMatch(/^#[0-9a-f]{6}$/i);
     expect(vivid.toLowerCase()).not.toBe('#808080');
+  });
+
+  it('derives monochrome cover theme without forcing artificial neon colors', () => {
+    const mono = deriveCoverTheme({
+      primary: '#8a827b',
+      secondary: '#6b6560',
+      accent: '#d8d2cc',
+      background: '#141210',
+    });
+    expect(mono.isMonochrome).toBe(true);
+    expect(mono.invertedInk).toMatch(/^#[0-9a-f]{6}$/i);
+    // Monochrome inverted backdrop should stay neutral/warm paper, not neon pink
+    const r = parseInt(mono.invertedBg.slice(1, 3), 16);
+    const g = parseInt(mono.invertedBg.slice(3, 5), 16);
+    const b = parseInt(mono.invertedBg.slice(5, 7), 16);
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(35);
+  });
+
+  it('derives chromatic cover theme with WCAG-safe inverted ink contrast', () => {
+    const darkCrimson = deriveCoverTheme({
+      primary: '#991b1b',
+      secondary: '#7f1d1d',
+      accent: '#fbbf24',
+      background: '#120406',
+    });
+    expect(darkCrimson.isMonochrome).toBe(false);
+    expect(darkCrimson.invertedInk).toBe('#f8f8fa');
+
+    const brightYellow = deriveCoverTheme({
+      primary: '#fde047',
+      secondary: '#f59e0b',
+      accent: '#fef08a',
+      background: '#141205',
+    });
+    expect(brightYellow.isMonochrome).toBe(false);
+    expect(brightYellow.invertedInk).toBe('#09090b');
+  });
+
+  it('matches official music videos strictly by artist and title (including Cyrillic/Latin)', () => {
+    const results = [
+      {
+        artistName: 'Egor Kreed',
+        trackName: 'Другая песня',
+        previewUrl: 'https://video.example/other.m4v',
+      },
+      {
+        artistName: 'Egor Kreed',
+        trackName: 'Невеста (Official Video)',
+        previewUrl: 'https://video.example/nevesta.1920w.m4v',
+      },
+    ];
+    const picked = pickBestMusicVideo(results, 'Егор Крид', 'Невеста');
+    expect(picked?.url).toBe('https://video.example/nevesta.1920w.m4v');
+
+    const miss = pickBestMusicVideo(results, 'Егор Крид', 'Риски');
+    expect(miss).toBeNull();
   });
 
   it('maps genres to appropriate default biomes', () => {

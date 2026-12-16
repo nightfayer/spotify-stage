@@ -1,9 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { layoutLineInWorld, type WordVariant } from '../lib/kineticLayout';
 import type { ActiveLyricState } from '../lib/lyrics';
-import { boostVibrantColor } from '../lib/palette';
+import { deriveCoverTheme } from '../lib/palette';
 import type { FontStyleMode, TrackState } from '../types';
 import type { PlaybackClock } from './BouncingBall';
+import { MusicVideoBackdrop } from './MusicVideoBackdrop';
 
 interface KineticTypeStageProps {
   track: TrackState;
@@ -13,6 +14,7 @@ interface KineticTypeStageProps {
   clockRef: React.RefObject<PlaybackClock>;
   spectrumRef: React.RefObject<Uint8Array | null>;
   fontStyle: FontStyleMode;
+  videoUrl: string | null;
 }
 
 const VOWEL_RE = /[aeiouyаеёиоуыэюя]/i;
@@ -69,6 +71,7 @@ export const KineticTypeStage = memo(function KineticTypeStage({
   clockRef,
   spectrumRef,
   fontStyle,
+  videoUrl,
 }: KineticTypeStageProps) {
   const topProgressFillRef = useRef<HTMLDivElement | null>(null);
   const eqBarRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -235,9 +238,9 @@ export const KineticTypeStage = memo(function KineticTypeStage({
     }
   }, [focusWord, lineKey]);
 
-  const vibrantPrimary = useMemo(
-    () => boostVibrantColor(track.palette.primary),
-    [track.palette.primary]
+  const coverTheme = useMemo(
+    () => deriveCoverTheme(track.palette),
+    [track.palette]
   );
 
   // High-contrast After Effects color inversion flip every 2 lines (Dark/Color <-> Color/Black)
@@ -285,16 +288,27 @@ export const KineticTypeStage = memo(function KineticTypeStage({
           beatRef.current = node;
         }
       }}
-      className={`reels-type-stage ae-canvas-stage font-${fontStyle} ${isInverted ? 'is-inverted' : 'is-dark'}`}
+      className={`reels-type-stage ae-canvas-stage font-${fontStyle} ${isInverted ? 'is-inverted' : 'is-dark'} ${coverTheme.isMonochrome ? 'is-monochrome' : ''}`}
       style={
         {
-          '--reel-primary': vibrantPrimary,
-          '--reel-secondary': track.palette.secondary,
-          '--reel-accent': track.palette.accent,
-          '--reel-bg': track.palette.background,
+          '--reel-primary': coverTheme.darkInk,
+          '--reel-secondary': coverTheme.darkSecondary,
+          '--reel-accent': coverTheme.darkAccent,
+          '--reel-bg': coverTheme.darkBg,
+          '--ae-inv-bg': coverTheme.invertedBg,
+          '--ae-inv-ink': coverTheme.invertedInk,
+          '--ae-inv-accent': coverTheme.invertedAccent,
         } as React.CSSProperties
       }
     >
+      {/* Subtle official music video layer behind typography when available */}
+      <MusicVideoBackdrop
+        videoUrl={videoUrl}
+        isPlaying={track.isPlaying}
+        mode={isInverted ? 'type-inverted' : 'type-dark'}
+        tintColor={isInverted ? coverTheme.invertedBg : coverTheme.darkBg}
+      />
+
       {/* Subtle atmospheric light bleed on dark frames */}
       {!isInverted && <div className="ae-ambient-glow" style={cameraStyle} aria-hidden="true" />}
 

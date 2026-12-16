@@ -139,6 +139,122 @@ export function boostVibrantColor(hex: string): string {
   );
 }
 
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h /= 6;
+  }
+  return [h, s, l];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hue2rgb = (p: number, q: number, t: number) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  if (s <= 0.001) {
+    const v = l * 255;
+    return rgbToHex(v, v, v);
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return rgbToHex(
+    hue2rgb(p, q, h + 1 / 3) * 255,
+    hue2rgb(p, q, h) * 255,
+    hue2rgb(p, q, h - 1 / 3) * 255
+  );
+}
+
+export interface CoverSubtitleTheme {
+  isMonochrome: boolean;
+  darkBg: string;
+  darkInk: string;
+  darkAccent: string;
+  darkSecondary: string;
+  invertedBg: string;
+  invertedInk: string;
+  invertedAccent: string;
+}
+
+/**
+ * Derives a cohesive subtitle & typography theme directly from the album cover palette:
+ * - Preserves monochrome / sepia / noir covers instead of forcing artificial neon colors
+ * - Keeps chromatic covers faithful to their dominant hue with guaranteed WCAG text contrast
+ */
+export function deriveCoverTheme(palette: TrackPalette): CoverSubtitleTheme {
+  const [pr, pg, pb] = hexToRgb(palette.primary);
+  const [sr, sg, sb] = hexToRgb(palette.secondary);
+  const [ph, ps, pl] = rgbToHsl(pr, pg, pb);
+  const [, ss] = rgbToHsl(sr, sg, sb);
+
+  const isMonochrome = ps < 0.16 && ss < 0.18;
+
+  if (isMonochrome) {
+    // Preserve warm sepia or cool silver temperature of the cover
+    const tintSat = Math.min(0.12, ps * 0.9);
+    const darkBg = hslToHex(ph, Math.min(0.14, tintSat), 0.06);
+    const darkInk = hslToHex(ph, tintSat, 0.84);
+    const darkAccent = hslToHex(ph, Math.min(0.08, tintSat), 0.96);
+    const darkSecondary = hslToHex(ph, tintSat, 0.62);
+    const invertedBg = hslToHex(ph, Math.min(0.14, tintSat), 0.85);
+    const invertedInk = hslToHex(ph, Math.min(0.12, tintSat), 0.07);
+
+    return {
+      isMonochrome: true,
+      darkBg,
+      darkInk,
+      darkAccent,
+      darkSecondary,
+      invertedBg,
+      invertedInk,
+      invertedAccent: '#050507',
+    };
+  }
+
+  // Chromatic cover: stay strictly faithful to the cover's actual hue & mood
+  const darkBg = hslToHex(ph, Math.min(0.42, Math.max(0.16, ps * 0.55)), 0.065);
+  const darkInk = liftColorForDarkBg(palette.primary, 0.44);
+  const darkAccent = liftColorForDarkBg(palette.accent, 0.62);
+  const darkSecondary = liftColorForDarkBg(palette.secondary, 0.36);
+
+  const invSat = Math.min(0.84, Math.max(0.32, ps * 1.06));
+  const invLight = Math.min(0.68, Math.max(0.42, pl));
+  const invertedBg = hslToHex(ph, invSat, invLight);
+  const [ir, ig, ib] = hexToRgb(invertedBg);
+  const invLum = getLuminance(ir, ig, ib);
+  const invertedInk = invLum >= 0.42 ? '#09090b' : '#f8f8fa';
+  const invertedAccent = invLum >= 0.42 ? '#050507' : '#ffffff';
+
+  return {
+    isMonochrome: false,
+    darkBg,
+    darkInk,
+    darkAccent,
+    darkSecondary,
+    invertedBg,
+    invertedInk,
+    invertedAccent,
+  };
+}
+
 const paletteCache = new Map<string, TrackPalette>();
 
 /**

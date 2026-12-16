@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { BouncingBall, type PlaybackClock } from './components/BouncingBall';
 import { KineticTypeStage } from './components/KineticTypeStage';
+import { MusicVideoBackdrop } from './components/MusicVideoBackdrop';
 import { StageCanvas, type StageCanvasHandle } from './components/StageCanvas';
 import { SpotifyConnectModal } from './components/SpotifyConnectModal';
 import { LiveAudioAnalyzer } from './lib/audio';
@@ -31,7 +32,9 @@ import {
   reconcilePlaybackClock,
   type ActiveLyricState,
 } from './lib/lyrics';
+import { fetchOfficialMusicVideo } from './lib/musicVideo';
 import {
+  deriveCoverTheme,
   extractPaletteFromImage,
   PALETTE_PRESETS,
   resolveBiomeForGenres,
@@ -108,6 +111,7 @@ interface SavedPrefs {
   fontStyle?: FontStyleMode;
   lyricMode?: LyricMode;
   bouncingBall?: boolean;
+  bgVideoEnabled?: boolean;
   audioGain?: number;
   lyricOffsetMs?: number;
 }
@@ -146,6 +150,8 @@ export function App() {
   const [lyricMode, setLyricMode] = useState<LyricMode>(initialPrefs.lyricMode ?? 'kinetic');
   const [fontStyle, setFontStyle] = useState<FontStyleMode>(initialPrefs.fontStyle ?? 'pixel');
   const [bouncingBall, setBouncingBall] = useState(initialPrefs.bouncingBall ?? true);
+  const [bgVideoEnabled, setBgVideoEnabled] = useState(initialPrefs.bgVideoEnabled ?? true);
+  const [musicVideoUrl, setMusicVideoUrl] = useState<string | null>(null);
   const [palettePreset, setPalettePreset] = useState<PalettePresetId>(
     initialPrefs.palettePreset ?? 'cover'
   );
@@ -254,6 +260,27 @@ export function App() {
     return { ...track, palette: PALETTE_PRESETS[palettePreset] };
   }, [palettePreset, track]);
 
+  const coverTheme = useMemo(
+    () => deriveCoverTheme(effectiveTrack.palette),
+    [effectiveTrack.palette]
+  );
+
+  // Fetch official HD music video preview when track changes (if enabled)
+  useEffect(() => {
+    if (!bgVideoEnabled) {
+      setMusicVideoUrl(null);
+      return;
+    }
+    const controller = new AbortController();
+    setMusicVideoUrl(null);
+    void fetchOfficialMusicVideo(track.artist, track.title, controller.signal).then((mv) => {
+      if (!controller.signal.aborted) {
+        setMusicVideoUrl(mv?.url ?? null);
+      }
+    });
+    return () => controller.abort();
+  }, [bgVideoEnabled, track.artist, track.id, track.title]);
+
   const wakeHud = useCallback(() => {
     setOledDimmed(false);
     const now = performance.now();
@@ -286,6 +313,7 @@ export function App() {
         fontStyle,
         lyricMode,
         bouncingBall,
+        bgVideoEnabled,
         audioGain,
         lyricOffsetMs,
       };
@@ -293,7 +321,7 @@ export function App() {
     } catch {
       // Ignore storage quota / private mode errors
     }
-  }, [audioGain, biomeChoice, bouncingBall, fontStyle, lyricMode, lyricOffsetMs, palettePreset]);
+  }, [audioGain, bgVideoEnabled, biomeChoice, bouncingBall, fontStyle, lyricMode, lyricOffsetMs, palettePreset]);
 
   // Screen Wake Lock API: keep second monitor / TV awake while playing
   useEffect(() => {
@@ -483,6 +511,7 @@ export function App() {
             }
             if (next.artist && next.title) {
               void fetchSyncedLyrics(next.artist, next.title, next.durationMs);
+              void fetchOfficialMusicVideo(next.artist, next.title);
             }
           });
         } else {
@@ -814,6 +843,12 @@ export function App() {
         cycleFontStyle();
       } else if (e.code === 'KeyG') {
         setTuneOpen((v) => !v);
+      } else if (e.code === 'KeyV') {
+        setBgVideoEnabled((prev) => {
+          const next = !prev;
+          showNotice(next ? 'Клип на фоне: Вкл' : 'Клип на фоне: Выкл', 1600);
+          return next;
+        });
       } else if (e.code === 'KeyS') {
         handleSnapshot();
       } else if (e.code === 'KeyH') {
@@ -997,6 +1032,16 @@ export function App() {
         occluded={isStageOccluded}
       />
 
+      {/* Subtle official music video backdrop over WebGL scenes when available */}
+      {!isStageOccluded && bgVideoEnabled && musicVideoUrl && (
+        <MusicVideoBackdrop
+          videoUrl={musicVideoUrl}
+          isPlaying={track.isPlaying}
+          mode="webgl"
+          tintColor={coverTheme.darkBg}
+        />
+      )}
+
       {/* Arcade Stage Title Card on Track Change */}
       {titleCardTrack && (
         <div
@@ -1026,6 +1071,7 @@ export function App() {
           clockRef={playbackClockRef}
           spectrumRef={spectrumRef}
           fontStyle={fontStyle}
+          videoUrl={bgVideoEnabled ? musicVideoUrl : null}
         />
       )}
 
@@ -1039,8 +1085,10 @@ export function App() {
             className={`interlude-dots ${fontStyle === 'pixel' ? 'is-pixel-font' : ''}`}
             style={
               {
-                '--lyric-accent': effectiveTrack.palette.accent,
-                '--lyric-primary': effectiveTrack.palette.primary,
+                '--lyric-accent': coverTheme.darkAccent,
+                '--lyric-primary': coverTheme.darkInk,
+                '--lyric-secondary': coverTheme.darkSecondary,
+                '--lyric-bg': coverTheme.darkBg,
               } as React.CSSProperties
             }
             aria-hidden="true"
@@ -1063,8 +1111,10 @@ export function App() {
           key={`${track.id}-${activeLyric.index}`}
           style={
             {
-              '--lyric-accent': effectiveTrack.palette.accent,
-              '--lyric-primary': effectiveTrack.palette.primary,
+              '--lyric-accent': coverTheme.darkAccent,
+              '--lyric-primary': coverTheme.darkInk,
+              '--lyric-secondary': coverTheme.darkSecondary,
+              '--lyric-bg': coverTheme.darkBg,
             } as React.CSSProperties
           }
         >
@@ -1125,8 +1175,10 @@ export function App() {
           className={`lyrics-scroll-stack ${fontStyle === 'pixel' ? 'is-pixel-font' : fontStyle === 'brutal' ? 'is-brutal-font' : ''}`}
           style={
             {
-              '--lyric-accent': effectiveTrack.palette.accent,
-              '--lyric-primary': effectiveTrack.palette.primary,
+              '--lyric-accent': coverTheme.darkAccent,
+              '--lyric-primary': coverTheme.darkInk,
+              '--lyric-secondary': coverTheme.darkSecondary,
+              '--lyric-bg': coverTheme.darkBg,
             } as React.CSSProperties
           }
         >
@@ -1354,6 +1406,16 @@ export function App() {
                   onClick={() => setBouncingBall((v) => !v)}
                 >
                   {bouncingBall ? 'Вкл' : 'Выкл'}
+                </button>
+              </div>
+              <div className="tune-row-toggle">
+                <span className="tune-label">Клип на фоне (V)</span>
+                <button
+                  type="button"
+                  className={`dock-tab ${bgVideoEnabled ? 'is-active' : ''}`}
+                  onClick={() => setBgVideoEnabled((v) => !v)}
+                >
+                  {bgVideoEnabled ? 'Вкл' : 'Выкл'}
                 </button>
               </div>
             </div>
