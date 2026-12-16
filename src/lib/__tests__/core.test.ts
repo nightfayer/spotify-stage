@@ -15,7 +15,6 @@ import {
   boostVibrantColor,
   deriveCoverTheme,
   ensureReadablePalette,
-  resolveBiomeForGenres,
 } from '../palette';
 
 describe('lyrics utilities', () => {
@@ -238,13 +237,6 @@ describe('palette utilities', () => {
       trackName: 'Faouzia - WEIRDO (Official Music Video)',
       artistName: 'Faouzia',
     });
-  });
-
-  it('maps genres to appropriate default biomes', () => {
-    expect(resolveBiomeForGenres(['lo-fi', 'chill'])).toBe('pixel-horizon');
-    expect(resolveBiomeForGenres(['metal', 'rock'])).toBe('pixel-plasma');
-    expect(resolveBiomeForGenres(['synthwave', 'techno'])).toBe('pixel-tunnel');
-    expect(resolveBiomeForGenres(['classical'])).toBe('pixel-kaleido');
   });
 });
 

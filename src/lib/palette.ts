@@ -1,4 +1,4 @@
-import type { PalettePresetId, ResolvedBiome, TrackPalette } from '../types';
+import type { PalettePresetId, TrackPalette } from '../types';
 
 export const DEFAULT_PALETTE: TrackPalette = {
   primary: '#38bdf8',
@@ -364,19 +364,4 @@ export async function extractPaletteFromImage(imageUrl: string | null): Promise<
     img.onerror = () => resolve(DEFAULT_PALETTE);
     img.src = imageUrl;
   });
-}
-
-export function resolveBiomeForGenres(genres: string[]): ResolvedBiome {
-  const joined = genres.join(' ').toLowerCase();
-
-  if (/ambient|lo-fi|lofi|chill|indie|pop|r&b/.test(joined)) {
-    return 'pixel-horizon';
-  }
-  if (/rock|metal|hyperpop|dubstep|dnb|trap/.test(joined)) {
-    return 'pixel-plasma';
-  }
-  if (/synth|electro|techno|house|phonk/.test(joined)) {
-    return 'pixel-tunnel';
-  }
-  return 'pixel-kaleido';
 }

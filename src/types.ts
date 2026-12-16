@@ -1,15 +1,3 @@
-export type BiomeId =
-  | 'auto'
-  | 'pixel-horizon'
-  | 'pixel-plasma'
-  | 'pixel-tunnel'
-  | 'pixel-kaleido'
-  | 'pixel-echo'
-  | 'pixel-scope'
-  | 'kinetic-type';
-
-export type ResolvedBiome = Exclude<BiomeId, 'auto'>;
-
 export type PalettePresetId = 'cover' | 'gameboy' | 'sunset' | 'cyber' | 'crimson';
 
 export type LyricMode = 'kinetic' | 'scroll' | 'off';

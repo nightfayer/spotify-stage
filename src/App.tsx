@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioLines,
-  Camera,
   Captions,
   Eye,
   EyeOff,
@@ -21,7 +20,6 @@ import {
 import { BouncingBall, type PlaybackClock } from './components/BouncingBall';
 import { KineticTypeStage } from './components/KineticTypeStage';
 import { MusicVideoBackdrop } from './components/MusicVideoBackdrop';
-import { StageCanvas, type StageCanvasHandle } from './components/StageCanvas';
 import { SpotifyConnectModal } from './components/SpotifyConnectModal';
 import { LiveAudioAnalyzer } from './lib/audio';
 import { DEMO_LYRICS, DEMO_TRACKS } from './lib/demoTracks';
@@ -42,7 +40,6 @@ import {
   deriveCoverTheme,
   extractPaletteFromImage,
   PALETTE_PRESETS,
-  resolveBiomeForGenres,
 } from './lib/palette';
 import {
   controlSpotifyPlayback,
@@ -55,34 +52,12 @@ import {
 } from './lib/spotify';
 import type {
   AudioSourceType,
-  BiomeId,
   FontStyleMode,
   LyricLine,
   LyricMode,
   PalettePresetId,
-  ResolvedBiome,
   TrackState,
 } from './types';
-
-const BIOME_LABELS: { id: BiomeId; label: string }[] = [
-  { id: 'auto', label: 'Auto VJ' },
-  { id: 'pixel-horizon', label: 'Ocean' },
-  { id: 'pixel-plasma', label: 'Plasma' },
-  { id: 'pixel-tunnel', label: 'Tunnel' },
-  { id: 'pixel-kaleido', label: 'Kaleido' },
-  { id: 'pixel-echo', label: 'Echo' },
-  { id: 'pixel-scope', label: 'Scope' },
-  { id: 'kinetic-type', label: 'Type' },
-];
-
-const VJ_ROTATION: ResolvedBiome[] = [
-  'pixel-horizon',
-  'pixel-tunnel',
-  'pixel-scope',
-  'pixel-kaleido',
-  'pixel-echo',
-  'pixel-plasma',
-];
 
 const PALETTE_OPTIONS: { id: PalettePresetId; label: string }[] = [
   { id: 'cover', label: 'Cover' },
@@ -92,26 +67,9 @@ const PALETTE_OPTIONS: { id: PalettePresetId; label: string }[] = [
   { id: 'crimson', label: 'Crimson' },
 ];
 
-const LYRIC_SLOTS = [
-  'slot-center-hero',
-  'slot-top-left',
-  'slot-mid-right',
-  'slot-bottom-left',
-  'slot-top-right',
-  'slot-mid-left',
-] as const;
-
-const LYRIC_FX = ['fx-glitch', 'fx-slam', 'fx-wipe', 'fx-stamp'] as const;
-
-type StyledLyricState = ActiveLyricState & {
-  slot: (typeof LYRIC_SLOTS)[number];
-  fx: (typeof LYRIC_FX)[number];
-};
-
 const PREFS_STORAGE_KEY = 'spotify_stage_prefs_v1';
 
 interface SavedPrefs {
-  biomeChoice?: BiomeId;
   palettePreset?: PalettePresetId;
   fontStyle?: FontStyleMode;
   lyricMode?: LyricMode;
@@ -139,7 +97,6 @@ function formatTime(ms: number): string {
 }
 
 export function App() {
-  const stageRef = useRef<StageCanvasHandle | null>(null);
   const analyzerRef = useRef<LiveAudioAnalyzer | null>(null);
   if (!analyzerRef.current) {
     analyzerRef.current = new LiveAudioAnalyzer();
@@ -149,11 +106,9 @@ export function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => isSpotifyAuthenticated());
   const [demoIndex, setDemoIndex] = useState(0);
   const [track, setTrack] = useState<TrackState>(DEMO_TRACKS[0]);
-  const [biomeChoice, setBiomeChoice] = useState<BiomeId>(initialPrefs.biomeChoice ?? 'auto');
-  const [vjStep, setVjStep] = useState(0);
   const [audioSource, setAudioSource] = useState<AudioSourceType>('none');
   const [lyricMode, setLyricMode] = useState<LyricMode>(initialPrefs.lyricMode ?? 'kinetic');
-  const [fontStyle, setFontStyle] = useState<FontStyleMode>(initialPrefs.fontStyle ?? 'pixel');
+  const [fontStyle, setFontStyle] = useState<FontStyleMode>(initialPrefs.fontStyle ?? 'editorial');
   const [bouncingBall, setBouncingBall] = useState(initialPrefs.bouncingBall ?? true);
   const [bgVideoEnabled, setBgVideoEnabled] = useState(initialPrefs.bgVideoEnabled ?? true);
   const [musicVideos, setMusicVideos] = useState<MusicVideoSource[]>([]);
@@ -181,17 +136,15 @@ export function App() {
   const vuMeterRef = useRef<HTMLDivElement | null>(null);
   const bpmTagRef = useRef<HTMLSpanElement | null>(null);
   const spectrumRef = useRef<Uint8Array | null>(null);
-  const lastBeatSwitchCountRef = useRef<number>(0);
   const playbackClockRef = useRef<PlaybackClock>({
     progressMs: DEMO_TRACKS[0].progressMs,
     updatedAt: performance.now(),
     isPlaying: DEMO_TRACKS[0].isPlaying,
   });
-  const [activeLyric, setActiveLyric] = useState<StyledLyricState | null>(null);
+  const [activeLyric, setActiveLyric] = useState<ActiveLyricState | null>(null);
   const [isInterlude, setIsInterlude] = useState(false);
 
   const hudLayerRef = useRef<HTMLDivElement | null>(null);
-  const lastVjSwitchRef = useRef<number>(Date.now());
   const [hudVisible, setHudVisible] = useState(true);
   const hudVisibleRef = useRef(true);
   const hudActiveRef = useRef(true);
@@ -224,12 +177,11 @@ export function App() {
     noticeTimerRef.current = window.setTimeout(() => setStatusNotice(null), durationMs);
   }, []);
 
-  // Show Arcade Stage Title Card + center shockwave on track change
+  // Show Stage Title Card on Track Change
   useEffect(() => {
     if (track.id === prevTitleTrackIdRef.current) return;
     prevTitleTrackIdRef.current = track.id;
     setTitleCardTrack(track);
-    stageRef.current?.triggerShockwave(0.5, 0.5);
     if (titleCardTimerRef.current) window.clearTimeout(titleCardTimerRef.current);
     titleCardTimerRef.current = window.setTimeout(() => {
       setTitleCardTrack(null);
@@ -244,26 +196,6 @@ export function App() {
       if (titleCardTimerRef.current) window.clearTimeout(titleCardTimerRef.current);
     };
   }, []);
-
-  const resolvedBiome = useMemo(() => {
-    if (biomeChoice !== 'auto') return biomeChoice;
-    const base = resolveBiomeForGenres(track.genres);
-    const baseIdx = VJ_ROTATION.indexOf(base);
-    return VJ_ROTATION[(Math.max(0, baseIdx) + vjStep) % VJ_ROTATION.length];
-  }, [biomeChoice, track.genres, vjStep]);
-
-  // VJ Auto-Director: fallback timer every 26s (also switches on strong beat drops in handleMetricsFrame)
-  useEffect(() => {
-    if (biomeChoice !== 'auto' || !track.isPlaying) return;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      if (now - lastVjSwitchRef.current >= 22_000) {
-        lastVjSwitchRef.current = now;
-        setVjStep((s) => s + 1);
-      }
-    }, 4_000);
-    return () => window.clearInterval(timer);
-  }, [biomeChoice, track.isPlaying]);
 
   const effectiveTrack = useMemo<TrackState>(() => {
     if (palettePreset === 'cover') return track;
@@ -326,7 +258,6 @@ export function App() {
   useEffect(() => {
     try {
       const prefs: SavedPrefs = {
-        biomeChoice,
         palettePreset,
         fontStyle,
         lyricMode,
@@ -339,7 +270,7 @@ export function App() {
     } catch {
       // Ignore storage quota / private mode errors
     }
-  }, [audioGain, bgVideoEnabled, biomeChoice, bouncingBall, fontStyle, lyricMode, lyricOffsetMs, palettePreset]);
+  }, [audioGain, bgVideoEnabled, bouncingBall, fontStyle, lyricMode, lyricOffsetMs, palettePreset]);
 
   // Screen Wake Lock API: keep second monitor / TV awake while playing
   useEffect(() => {
@@ -604,6 +535,67 @@ export function App() {
         }
       }
 
+      // 0. Sample live audio analyzer & drive beat/energy/VU/BPM CSS variables
+      const metrics = analyzerRef.current!.sample(now / 1000, clock.isPlaying);
+      spectrumRef.current = metrics.spectrum;
+      const intensity = Math.min(1, metrics.beat * 0.75 + metrics.bass * 0.45);
+      const isKick = metrics.audioSource !== 'none' && metrics.beat > 0.78 ? 1 : 0;
+      const prevM = lastMetricsRef.current;
+      const EPS = 0.015;
+
+      const el = lyricsOverlayRef.current;
+      if (el) {
+        if (Math.abs(intensity - prevM.beat) >= EPS) {
+          prevM.beat = intensity;
+          el.style.setProperty('--beat', intensity.toFixed(2));
+        }
+        if (Math.abs(metrics.energy - prevM.energy) >= EPS) {
+          prevM.energy = metrics.energy;
+          el.style.setProperty('--energy', metrics.energy.toFixed(2));
+        }
+        if (isKick !== prevM.kick) {
+          prevM.kick = isKick;
+          el.style.setProperty('--kick', String(isKick));
+        }
+      }
+
+      if (hudActiveRef.current) {
+        const hud = hudLayerRef.current;
+        if (hud) {
+          if (Math.abs(intensity - prevM.hudBeat) >= EPS) {
+            prevM.hudBeat = intensity;
+            hud.style.setProperty('--beat', intensity.toFixed(2));
+          }
+          if (Math.abs(metrics.bass - prevM.bass) >= EPS) {
+            prevM.bass = metrics.bass;
+            hud.style.setProperty('--bass', metrics.bass.toFixed(2));
+          }
+          if (Math.abs(metrics.mid - prevM.mid) >= EPS) {
+            prevM.mid = metrics.mid;
+            hud.style.setProperty('--mid', metrics.mid.toFixed(2));
+          }
+          if (Math.abs(metrics.treble - prevM.treble) >= EPS) {
+            prevM.treble = metrics.treble;
+            hud.style.setProperty('--treble', metrics.treble.toFixed(2));
+          }
+        }
+        const vu = vuMeterRef.current;
+        if (vu) {
+          const vuVal = Math.min(1, Math.max(0.03, metrics.energy));
+          if (Math.abs(vuVal - prevM.vu) >= EPS) {
+            prevM.vu = vuVal;
+            vu.style.transform = `scaleX(${vuVal.toFixed(2)})`;
+          }
+        }
+        const bpmEl = bpmTagRef.current;
+        if (bpmEl) {
+          const nextText = metrics.bpm > 0 ? `${metrics.bpm} BPM` : '— BPM';
+          if (bpmEl.textContent !== nextText) {
+            bpmEl.textContent = nextText;
+          }
+        }
+      }
+
       // 1. GPU-composited progress bar (skip DOM write when HUD is hidden or unchanged)
       if (hudActiveRef.current) {
         const fill = progressFillRef.current;
@@ -656,13 +648,7 @@ export function App() {
       const nextKey = state ? `${state.index}:${state.activeWordIndex}` : 'none';
       if (nextKey !== lastLyricKey) {
         lastLyricKey = nextKey;
-        if (!state) {
-          setActiveLyric(null);
-        } else {
-          const slot = LYRIC_SLOTS[state.index % LYRIC_SLOTS.length];
-          const fx = LYRIC_FX[state.index % LYRIC_FX.length];
-          setActiveLyric({ ...state, slot, fx });
-        }
+        setActiveLyric(state);
       }
     };
 
@@ -822,11 +808,6 @@ export function App() {
     [isAuthenticated, showNotice, track.durationMs]
   );
 
-  const handleSnapshot = useCallback(() => {
-    stageRef.current?.capturePoster(effectiveTrack);
-    showNotice('Постер сохранён', 1800);
-  }, [effectiveTrack, showNotice]);
-
   // Keyboard shortcuts (layout-independent via e.code so hotkeys respond instantly on RU/EN layouts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -834,24 +815,7 @@ export function App() {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
-      if (e.code === 'Digit0' || e.key === '0') {
-        lastVjSwitchRef.current = Date.now();
-        setBiomeChoice('auto');
-      } else if (e.code === 'Digit1' || e.key === '1') {
-        setBiomeChoice('pixel-horizon');
-      } else if (e.code === 'Digit2' || e.key === '2') {
-        setBiomeChoice('pixel-plasma');
-      } else if (e.code === 'Digit3' || e.key === '3') {
-        setBiomeChoice('pixel-tunnel');
-      } else if (e.code === 'Digit4' || e.key === '4') {
-        setBiomeChoice('pixel-kaleido');
-      } else if (e.code === 'Digit5' || e.key === '5') {
-        setBiomeChoice('pixel-echo');
-      } else if (e.code === 'Digit6' || e.key === '6') {
-        setBiomeChoice('pixel-scope');
-      } else if (e.code === 'Digit7' || e.key === '7') {
-        setBiomeChoice('kinetic-type');
-      } else if (e.code === 'KeyM') {
+      if (e.code === 'KeyM') {
         void toggleMic();
       } else if (e.code === 'KeyA') {
         void toggleSystemAudio();
@@ -867,8 +831,6 @@ export function App() {
           showNotice(next ? 'Клип на фоне: Вкл' : 'Клип на фоне: Выкл', 1600);
           return next;
         });
-      } else if (e.code === 'KeyS') {
-        handleSnapshot();
       } else if (e.code === 'KeyH') {
         setHudPinned((prev) => {
           const next = !prev;
@@ -904,7 +866,6 @@ export function App() {
     cycleFontStyle,
     cycleLyricMode,
     handlePlayPause,
-    handleSnapshot,
     modalOpen,
     showNotice,
     toggleMic,
@@ -939,129 +900,27 @@ export function App() {
     }
   }, [handleNext, handlePlayPause, handlePrev, track.album, track.artist, track.coverUrl, track.isPlaying, track.title]);
 
-  const getMetrics = useCallback((t: number, playing: boolean) => {
-    return analyzerRef.current!.sample(t, playing);
-  }, []);
-
-  const handleMetricsFrame = useCallback(
-    (metrics: {
-      beat: number;
-      bass: number;
-      mid: number;
-      treble: number;
-      energy: number;
-      bpm: number;
-      beatCount: number;
-      audioSource: AudioSourceType;
-      spectrum: Uint8Array;
-    }) => {
-      spectrumRef.current = metrics.spectrum;
-      const intensity = Math.min(1, metrics.beat * 0.75 + metrics.bass * 0.45);
-      const isKick = metrics.audioSource !== 'none' && metrics.beat > 0.78 ? 1 : 0;
-      const prev = lastMetricsRef.current;
-      const EPS = 0.015;
-
-      const el = lyricsOverlayRef.current;
-      if (el) {
-        if (Math.abs(intensity - prev.beat) >= EPS) {
-          prev.beat = intensity;
-          el.style.setProperty('--beat', intensity.toFixed(2));
-        }
-        if (Math.abs(metrics.energy - prev.energy) >= EPS) {
-          prev.energy = metrics.energy;
-          el.style.setProperty('--energy', metrics.energy.toFixed(2));
-        }
-        if (isKick !== prev.kick) {
-          prev.kick = isKick;
-          el.style.setProperty('--kick', String(isKick));
-        }
-      }
-
-      // Skip all HUD DOM writes when HUD is auto-hidden
-      if (hudActiveRef.current) {
-        const hud = hudLayerRef.current;
-        if (hud) {
-          if (Math.abs(intensity - prev.hudBeat) >= EPS) {
-            prev.hudBeat = intensity;
-            hud.style.setProperty('--beat', intensity.toFixed(2));
-          }
-          if (Math.abs(metrics.bass - prev.bass) >= EPS) {
-            prev.bass = metrics.bass;
-            hud.style.setProperty('--bass', metrics.bass.toFixed(2));
-          }
-          if (Math.abs(metrics.mid - prev.mid) >= EPS) {
-            prev.mid = metrics.mid;
-            hud.style.setProperty('--mid', metrics.mid.toFixed(2));
-          }
-          if (Math.abs(metrics.treble - prev.treble) >= EPS) {
-            prev.treble = metrics.treble;
-            hud.style.setProperty('--treble', metrics.treble.toFixed(2));
-          }
-        }
-
-        const vu = vuMeterRef.current;
-        if (vu) {
-          const vuVal = Math.min(1, Math.max(0.03, metrics.energy));
-          if (Math.abs(vuVal - prev.vu) >= EPS) {
-            prev.vu = vuVal;
-            vu.style.transform = `scaleX(${vuVal.toFixed(2)})`;
-          }
-        }
-        const bpmEl = bpmTagRef.current;
-        if (bpmEl) {
-          const nextText = metrics.bpm > 0 ? `${metrics.bpm} BPM` : '— BPM';
-          if (bpmEl.textContent !== nextText) {
-            bpmEl.textContent = nextText;
-          }
-        }
-      }
-
-      // Beat-locked Auto VJ scene switch on 32-beat phrases or strong drops (min 14s cooldown)
-      if (biomeChoice === 'auto' && metrics.audioSource !== 'none') {
-        const now = Date.now();
-        const phraseSwitch =
-          metrics.beatCount > 0 &&
-          metrics.beatCount !== lastBeatSwitchCountRef.current &&
-          metrics.beatCount % 32 === 0;
-        const dropSwitch = metrics.beat > 0.74 && metrics.bass > 0.5;
-        if ((phraseSwitch || dropSwitch) && now - lastVjSwitchRef.current >= 14_000) {
-          lastVjSwitchRef.current = now;
-          lastBeatSwitchCountRef.current = metrics.beatCount;
-          setVjStep((s) => s + 1);
-        }
-      }
-    },
-    [biomeChoice]
-  );
-
   const hideCursor = !hudVisible && !hudPinned && !modalOpen && !tuneOpen;
   hudActiveRef.current = hudVisible || hudPinned || tuneOpen;
-  const isStageOccluded = resolvedBiome === 'kinetic-type' && !titleCardTrack && lyricMode === 'kinetic';
+  const isKineticTypeActive = !titleCardTrack && lyricMode === 'kinetic';
 
   return (
-    <main className={`stage-root ${hideCursor ? 'is-idle-cursor' : ''} ${oledDimmed ? 'is-oled-dim' : ''}`}>
-      <StageCanvas
-        ref={stageRef}
-        biome={resolvedBiome}
-        track={effectiveTrack}
-        clockRef={playbackClockRef}
-        getAudioMetrics={getMetrics}
-        onMetricsFrame={handleMetricsFrame}
-        occluded={isStageOccluded}
-      />
-
-      {/* Subtle official music video backdrop over WebGL scenes when available */}
-      {!isStageOccluded && bgVideoEnabled && musicVideos.length > 0 && (
+    <main
+      className={`stage-root ${hideCursor ? 'is-idle-cursor' : ''} ${oledDimmed ? 'is-oled-dim' : ''}`}
+      style={{ backgroundColor: coverTheme.darkBg }}
+    >
+      {/* Subtle official music video backdrop when in scroll / off / title-card mode */}
+      {!isKineticTypeActive && bgVideoEnabled && musicVideos.length > 0 && (
         <MusicVideoBackdrop
           videos={musicVideos}
           isPlaying={track.isPlaying}
-          mode="webgl"
+          mode="type-dark"
           tintColor={coverTheme.darkBg}
           onActiveSourceChange={setActiveMusicVideo}
         />
       )}
 
-      {/* Arcade Stage Title Card on Track Change */}
+      {/* Stage Title Card on Track Change */}
       {titleCardTrack && (
         <div
           className="stage-title-card"
@@ -1073,15 +932,15 @@ export function App() {
             } as React.CSSProperties
           }
         >
-          <span className="stage-card-kicker">NOW PLAYING // STAGE</span>
+          <span className="stage-card-kicker">NOW PLAYING // TYPE</span>
           <h2 className="stage-card-title">{titleCardTrack.title}</h2>
           <p className="stage-card-artist">{titleCardTrack.artist}</p>
           <div className="stage-card-bar" />
         </div>
       )}
 
-      {/* Dedicated Editorial Reels Typography Stage (when 'Type' scene is active & kinetic mode is on) */}
-      {resolvedBiome === 'kinetic-type' && !titleCardTrack && lyricMode === 'kinetic' && (
+      {/* Dedicated Editorial Kinetic Typography Stage (Primary Experience) */}
+      {isKineticTypeActive && (
         <KineticTypeStage
           track={effectiveTrack}
           activeLyric={activeLyric}
@@ -1095,11 +954,10 @@ export function App() {
         />
       )}
 
-      {/* Instrumental Interlude Beat Dots over WebGL scenes (and Type scene in scroll mode) */}
-      {!(resolvedBiome === 'kinetic-type' && lyricMode === 'kinetic') &&
+      {/* Instrumental Interlude Beat Dots in scroll mode */}
+      {lyricMode === 'scroll' &&
         isInterlude &&
-        !titleCardTrack &&
-        lyricMode !== 'off' && (
+        !titleCardTrack && (
           <div
             ref={lyricsOverlayRef}
             className={`interlude-dots ${fontStyle === 'pixel' ? 'is-pixel-font' : ''}`}
@@ -1118,73 +976,6 @@ export function App() {
             <span className="interlude-dot" />
           </div>
         )}
-
-      {/* Lyrics Overlay: Kinetic Mode OR 5-Line Depth-of-Field Scroll Mode */}
-      {resolvedBiome !== 'kinetic-type' &&
-        activeLyric &&
-        !isInterlude &&
-        !titleCardTrack &&
-        lyricMode === 'kinetic' && (
-        <div
-          ref={lyricsOverlayRef}
-          className={`lyrics-overlay ${activeLyric.slot} ${activeLyric.fx} ${fontStyle === 'pixel' ? 'is-pixel-font' : fontStyle === 'brutal' ? 'is-brutal-font' : ''}`}
-          key={`${track.id}-${activeLyric.index}`}
-          style={
-            {
-              '--lyric-accent': coverTheme.darkAccent,
-              '--lyric-primary': coverTheme.darkInk,
-              '--lyric-secondary': coverTheme.darkSecondary,
-              '--lyric-bg': coverTheme.darkBg,
-            } as React.CSSProperties
-          }
-        >
-          <p ref={lyricWordsRef} className="lyric-line-rel">
-            <BouncingBall
-              containerRef={lyricWordsRef}
-              clockRef={playbackClockRef}
-              lineStartMs={activeLyric.lineStartMs}
-              lineDurationMs={activeLyric.lineDurationMs}
-              wordCount={activeLyric.words.length}
-              wordBoundariesMs={activeLyric.wordBoundariesMs}
-              lineKey={`${track.id}-${activeLyric.index}`}
-              wordSelector=".lyric-word"
-              pixelStyle={fontStyle === 'pixel'}
-              visible={bouncingBall}
-              lyricOffsetMs={lyricOffsetMs}
-            />
-            {(() => {
-              let heroIdx = 0;
-              let bestLen = 0;
-              for (let i = 0; i < activeLyric.words.length; i++) {
-                const len = activeLyric.words[i].replace(/[^a-zA-Zа-яА-ЯёЁ0-9]/g, '').length;
-                if (len >= bestLen) {
-                  bestLen = len;
-                  heroIdx = i;
-                }
-              }
-              return activeLyric.words.map((word, wIdx) => {
-                const isHero = activeLyric.words.length > 2 && wIdx === heroIdx;
-                const heroCls = isHero
-                  ? activeLyric.index % 2 === 0
-                    ? ' is-kinetic-hero'
-                    : ' is-kinetic-hero is-kinetic-outline'
-                  : '';
-                const cls =
-                  (wIdx === activeLyric.activeWordIndex
-                    ? 'lyric-word is-active-word'
-                    : wIdx < activeLyric.activeWordIndex
-                      ? 'lyric-word is-revealed'
-                      : 'lyric-word is-pending') + heroCls;
-                return (
-                  <span key={`${wIdx}-${word}`} className={cls}>
-                    {word}{' '}
-                  </span>
-                );
-              });
-            })()}
-          </p>
-        </div>
-      )}
 
       {activeLyric &&
         !isInterlude &&
@@ -1320,7 +1111,6 @@ export function App() {
               <span className="mode-pill">
                 {isAuthenticated ? 'Spotify Live' : 'Demo Stage'}
               </span>
-              <span className="biome-tag">{resolvedBiome}</span>
               <span ref={timecodeRef} className="timecode-tag">
                 {formatTime(track.progressMs)} / {formatTime(track.durationMs)}
               </span>
@@ -1483,22 +1273,6 @@ export function App() {
           )}
 
           <div className="control-dock">
-            <div className="biome-switcher" role="group" aria-label="Выбор биома">
-              {BIOME_LABELS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={`dock-tab ${biomeChoice === b.id ? 'is-active' : ''}`}
-                  onClick={() => {
-                    if (b.id === 'auto') lastVjSwitchRef.current = Date.now();
-                    setBiomeChoice(b.id);
-                  }}
-                >
-                  {b.label}
-                </button>
-              ))}
-            </div>
-
             <div className="dock-actions">
               <button
                 type="button"
@@ -1540,18 +1314,9 @@ export function App() {
                 type="button"
                 className={`icon-btn ${tuneOpen || palettePreset !== 'cover' ? 'is-active-pill' : ''}`}
                 onClick={() => setTuneOpen((v) => !v)}
-                title="Палитры и усиление звука (G)"
+                title="Палитры, клип и настройки (G)"
               >
                 <SlidersHorizontal size={16} />
-              </button>
-
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={handleSnapshot}
-                title="Сохранить арт-постер PNG (S)"
-              >
-                <Camera size={16} />
               </button>
 
               <button
@@ -1608,16 +1373,14 @@ export function App() {
               </button>
             </div>
             <div className="shortcuts-grid">
-              <div><kbd>0</kbd><span>Режим Auto VJ (в такт биту)</span></div>
-              <div><kbd>1</kbd>–<kbd>7</kbd><span>Выбор сцены (Ocean … Scope, Type)</span></div>
               <div><kbd>Space</kbd><span>Пауза / воспроизведение</span></div>
               <div><kbd>A</kbd><span>Захват звука вкладки / системы</span></div>
               <div><kbd>M</kbd><span>Микрофон</span></div>
-              <div><kbd>L</kbd><span>Режим субтитров</span></div>
+              <div><kbd>L</kbd><span>Режим субтитров (Type / Скролл / Выкл)</span></div>
               <div><kbd>F</kbd><span>Шрифт (Pixel / Editorial / Brutal)</span></div>
+              <div><kbd>V</kbd><span>Клип на фоне (Вкл / Выкл)</span></div>
               <div><kbd>[</kbd> / <kbd>]</kbd><span>Смещение лирики ±25 мс</span></div>
-              <div><kbd>G</kbd><span>Палитры, Gain, VU-метр и Offset</span></div>
-              <div><kbd>S</kbd><span>Сохранить арт-постер в PNG</span></div>
+              <div><kbd>G</kbd><span>Палитры, Gain, VU-метр и YouTube ключ</span></div>
               <div><kbd>H</kbd><span>Закрепить / скрыть HUD</span></div>
               <div><kbd>?</kbd><span>Показать / скрыть эту справку</span></div>
             </div>
