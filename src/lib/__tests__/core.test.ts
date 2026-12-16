@@ -10,7 +10,7 @@ import {
   parseLrc,
   reconcilePlaybackClock,
 } from '../lyrics';
-import { pickBestMusicVideo } from '../musicVideo';
+import { pickBestMusicVideo, pickBestYoutubeVideo } from '../musicVideo';
 import {
   boostVibrantColor,
   deriveCoverTheme,
@@ -207,10 +207,37 @@ describe('palette utilities', () => {
       },
     ];
     const picked = pickBestMusicVideo(results, 'Егор Крид', 'Невеста');
-    expect(picked?.url).toBe('https://video.example/nevesta.1920w.m4v');
+    expect(picked?.kind).toBe('video');
+    if (picked?.kind === 'video') {
+      expect(picked.url).toBe('https://video.example/nevesta.1920w.m4v');
+    }
 
     const miss = pickBestMusicVideo(results, 'Егор Крид', 'Риски');
     expect(miss).toBeNull();
+  });
+
+  it('picks official YouTube music video and rejects karaoke/covers/lyric uploads', () => {
+    const ytItems = [
+      {
+        id: { videoId: 'karaoke123' },
+        snippet: { title: 'Faouzia - WEIRDO (Karaoke Instrumental)', channelTitle: 'SingAlong' },
+      },
+      {
+        id: { videoId: 'lyric456' },
+        snippet: { title: 'Faouzia - WEIRDO (Official Lyric Video)', channelTitle: 'Faouzia' },
+      },
+      {
+        id: { videoId: 'mv789' },
+        snippet: { title: 'Faouzia - WEIRDO (Official Music Video)', channelTitle: 'Faouzia' },
+      },
+    ];
+    const picked = pickBestYoutubeVideo(ytItems, 'Faouzia', 'WEIRDO');
+    expect(picked).toEqual({
+      kind: 'youtube',
+      videoId: 'mv789',
+      trackName: 'Faouzia - WEIRDO (Official Music Video)',
+      artistName: 'Faouzia',
+    });
   });
 
   it('maps genres to appropriate default biomes', () => {

@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { layoutLineInWorld, type WordVariant } from '../lib/kineticLayout';
 import type { ActiveLyricState } from '../lib/lyrics';
+import type { MusicVideoSource } from '../lib/musicVideo';
 import { deriveCoverTheme } from '../lib/palette';
 import type { FontStyleMode, TrackState } from '../types';
 import type { PlaybackClock } from './BouncingBall';
@@ -14,7 +15,7 @@ interface KineticTypeStageProps {
   clockRef: React.RefObject<PlaybackClock>;
   spectrumRef: React.RefObject<Uint8Array | null>;
   fontStyle: FontStyleMode;
-  videoUrl: string | null;
+  video: MusicVideoSource | null;
 }
 
 const VOWEL_RE = /[aeiouyаеёиоуыэюя]/i;
@@ -71,7 +72,7 @@ export const KineticTypeStage = memo(function KineticTypeStage({
   clockRef,
   spectrumRef,
   fontStyle,
-  videoUrl,
+  video,
 }: KineticTypeStageProps) {
   const topProgressFillRef = useRef<HTMLDivElement | null>(null);
   const eqBarRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -303,7 +304,7 @@ export const KineticTypeStage = memo(function KineticTypeStage({
     >
       {/* Subtle official music video layer behind typography when available */}
       <MusicVideoBackdrop
-        videoUrl={videoUrl}
+        video={video}
         isPlaying={track.isPlaying}
         mode={isInverted ? 'type-inverted' : 'type-dark'}
         tintColor={isInverted ? coverTheme.invertedBg : coverTheme.darkBg}

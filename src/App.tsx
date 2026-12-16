@@ -32,7 +32,12 @@ import {
   reconcilePlaybackClock,
   type ActiveLyricState,
 } from './lib/lyrics';
-import { fetchOfficialMusicVideo } from './lib/musicVideo';
+import {
+  fetchOfficialMusicVideo,
+  getStoredYoutubeApiKey,
+  saveYoutubeApiKey,
+  type MusicVideoSource,
+} from './lib/musicVideo';
 import {
   deriveCoverTheme,
   extractPaletteFromImage,
@@ -151,7 +156,11 @@ export function App() {
   const [fontStyle, setFontStyle] = useState<FontStyleMode>(initialPrefs.fontStyle ?? 'pixel');
   const [bouncingBall, setBouncingBall] = useState(initialPrefs.bouncingBall ?? true);
   const [bgVideoEnabled, setBgVideoEnabled] = useState(initialPrefs.bgVideoEnabled ?? true);
-  const [musicVideoUrl, setMusicVideoUrl] = useState<string | null>(null);
+  const [musicVideo, setMusicVideo] = useState<MusicVideoSource | null>(null);
+  const [youtubeApiKey, setYoutubeApiKey] = useState(() => getStoredYoutubeApiKey());
+  const [ytKeyDraft, setYtKeyDraft] = useState(() => getStoredYoutubeApiKey());
+  const youtubeApiKeyRef = useRef(youtubeApiKey);
+  youtubeApiKeyRef.current = youtubeApiKey;
   const [palettePreset, setPalettePreset] = useState<PalettePresetId>(
     initialPrefs.palettePreset ?? 'cover'
   );
@@ -265,21 +274,26 @@ export function App() {
     [effectiveTrack.palette]
   );
 
-  // Fetch official HD music video preview when track changes (if enabled)
+  // Fetch official music video (iTunes HD -> optional YouTube API fallback) when track changes
   useEffect(() => {
     if (!bgVideoEnabled) {
-      setMusicVideoUrl(null);
+      setMusicVideo(null);
       return;
     }
     const controller = new AbortController();
-    setMusicVideoUrl(null);
-    void fetchOfficialMusicVideo(track.artist, track.title, controller.signal).then((mv) => {
+    setMusicVideo(null);
+    void fetchOfficialMusicVideo(
+      track.artist,
+      track.title,
+      controller.signal,
+      youtubeApiKey
+    ).then((mv) => {
       if (!controller.signal.aborted) {
-        setMusicVideoUrl(mv?.url ?? null);
+        setMusicVideo(mv);
       }
     });
     return () => controller.abort();
-  }, [bgVideoEnabled, track.artist, track.id, track.title]);
+  }, [bgVideoEnabled, track.artist, track.id, track.title, youtubeApiKey]);
 
   const wakeHud = useCallback(() => {
     setOledDimmed(false);
@@ -511,7 +525,7 @@ export function App() {
             }
             if (next.artist && next.title) {
               void fetchSyncedLyrics(next.artist, next.title, next.durationMs);
-              void fetchOfficialMusicVideo(next.artist, next.title);
+              void fetchOfficialMusicVideo(next.artist, next.title, undefined, youtubeApiKeyRef.current);
             }
           });
         } else {
@@ -1033,9 +1047,9 @@ export function App() {
       />
 
       {/* Subtle official music video backdrop over WebGL scenes when available */}
-      {!isStageOccluded && bgVideoEnabled && musicVideoUrl && (
+      {!isStageOccluded && bgVideoEnabled && musicVideo && (
         <MusicVideoBackdrop
-          videoUrl={musicVideoUrl}
+          video={musicVideo}
           isPlaying={track.isPlaying}
           mode="webgl"
           tintColor={coverTheme.darkBg}
@@ -1071,7 +1085,7 @@ export function App() {
           clockRef={playbackClockRef}
           spectrumRef={spectrumRef}
           fontStyle={fontStyle}
-          videoUrl={bgVideoEnabled ? musicVideoUrl : null}
+          video={bgVideoEnabled ? musicVideo : null}
         />
       )}
 
@@ -1409,7 +1423,14 @@ export function App() {
                 </button>
               </div>
               <div className="tune-row-toggle">
-                <span className="tune-label">Клип на фоне (V)</span>
+                <span className="tune-label">
+                  Клип на фоне (V)
+                  {bgVideoEnabled && musicVideo && (
+                    <span className="tune-source-tag">
+                      {musicVideo.kind === 'video' ? 'iTunes HD' : 'YouTube'}
+                    </span>
+                  )}
+                </span>
                 <button
                   type="button"
                   className={`dock-tab ${bgVideoEnabled ? 'is-active' : ''}`}
@@ -1418,6 +1439,40 @@ export function App() {
                   {bgVideoEnabled ? 'Вкл' : 'Выкл'}
                 </button>
               </div>
+              {bgVideoEnabled && (
+                <div className="tune-group">
+                  <span className="tune-label">YouTube API ключ (фолбэк клипов)</span>
+                  <div className="tune-key-row">
+                    <input
+                      type="password"
+                      className="tune-key-input"
+                      placeholder="AIza... (опционально)"
+                      value={ytKeyDraft}
+                      onChange={(e) => setYtKeyDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const clean = ytKeyDraft.trim();
+                          saveYoutubeApiKey(clean);
+                          setYoutubeApiKey(clean);
+                          showNotice(clean ? 'YouTube ключ сохранён' : 'YouTube ключ очищен', 1600);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="dock-tab is-active"
+                      onClick={() => {
+                        const clean = ytKeyDraft.trim();
+                        saveYoutubeApiKey(clean);
+                        setYoutubeApiKey(clean);
+                        showNotice(clean ? 'YouTube ключ сохранён' : 'YouTube ключ очищен', 1600);
+                      }}
+                    >
+                      ОК
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
