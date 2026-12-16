@@ -59,20 +59,6 @@ body,
   --reel-bg: #090d16;
 }
 
-/* Blurred ambient album cover backdrop (signature Instagram Reels / Apple Music look) */
-.reels-cover-backdrop {
-  position: fixed;
-  inset: -12%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(64px) saturate(1.55) brightness(0.42);
-  transform: scale(calc(1.12 + var(--beat, 0) * 0.05));
-  transition: background-image 0.5s ease;
-  will-change: transform;
-  opacity: 0.78;
-  z-index: -1;
-}
-
 .reels-top-progress {
   position: fixed;
   top: 0;
@@ -91,143 +77,6 @@ body,
   will-change: transform;
   background: linear-gradient(90deg, var(--reel-primary), var(--reel-accent));
   box-shadow: 0 0 calc(6px + var(--beat, 0) * 18px) var(--reel-accent);
-}
-
-.reels-ghost-word {
-  position: fixed;
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%) scale(calc(1 + var(--beat, 0) * 0.04));
-  font-family: 'Instrument Serif', 'Playfair Display', Georgia, serif;
-  font-style: italic;
-  font-size: clamp(8rem, 24vw, 22rem);
-  line-height: 0.9;
-  white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--reel-primary) 34%, rgba(255, 255, 255, 0.12));
-  user-select: none;
-  animation: ghostDrift 5s ease-out forwards;
-}
-
-.reels-frame-meta {
-  position: fixed;
-  top: 18px;
-  left: 28px;
-  right: 28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  color: color-mix(in srgb, var(--reel-primary) 35%, rgba(255, 255, 255, 0.55));
-}
-
-.reels-music-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px 5px 6px;
-  border-radius: 999px;
-  background: rgba(10, 14, 22, 0.45);
-  border: 1px solid color-mix(in srgb, var(--reel-primary) 35%, rgba(255, 255, 255, 0.14));
-  backdrop-filter: blur(12px);
-  color: rgba(255, 255, 255, 0.88);
-  font-family: 'Inter', -apple-system, sans-serif;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  max-width: 44vw;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.reels-pill-cover {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.reels-shot-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.reels-live-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--reel-accent);
-  box-shadow: 0 0 calc(4px + var(--beat, 0) * 14px) var(--reel-accent);
-}
-
-.reels-shot {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12vh 8vw 22vh;
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
-}
-
-/* 5 distinct camera transition styles (including 3D Cube Flip & Cinematic Roll) */
-.reels-shot.is-entering.cam-flip-3d {
-  animation: reelsFlip3DIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.reels-shot.is-exiting.cam-flip-3d {
-  animation: reelsFlip3DOut 0.48s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.reels-shot.is-entering.cam-roll-3d {
-  animation: reelsRoll3DIn 0.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.reels-shot.is-exiting.cam-roll-3d {
-  animation: reelsRoll3DOut 0.48s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.reels-shot.is-entering.cam-fly {
-  animation: reelsCamIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.reels-shot.is-exiting.cam-fly {
-  animation: reelsCamFlyThrough 0.52s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.reels-shot.is-entering.cam-whip {
-  animation: reelsWhipIn 0.46s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.reels-shot.is-exiting.cam-whip {
-  animation: reelsWhipOut 0.46s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.reels-shot.is-entering.cam-drop {
-  animation: reelsDropIn 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.reels-shot.is-exiting.cam-drop {
-  animation: reelsDropOut 0.48s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-/* Prevent exiting shot words from re-playing their entrance mask animation */
-.reels-shot.is-exiting .reels-word-inner {
-  animation: none;
-}
-
-.reels-words {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.22em 0.28em;
-  max-width: min(980px, 86vw);
-  transform: scale(calc(1 + var(--beat, 0) * 0.035));
-  transition: transform 0.08s linear;
 }
 
 /* Parabolic Bouncing Ball over Active Word */
@@ -271,145 +120,6 @@ body,
   gap: 10px;
 }
 
-/* After Effects style baseline mask reveal — generous safe padding so italic glyphs, descenders, and glow never clip */
-.reels-word-mask {
-  display: inline-block;
-  overflow: hidden;
-  padding: 0.22em 0.34em 0.28em 0.22em;
-  margin: -0.18em -0.26em -0.22em -0.16em;
-  vertical-align: baseline;
-  max-width: 100%;
-}
-
-.reels-word-inner {
-  display: inline-block;
-  padding: 0.04em 0.14em 0.08em 0.06em;
-  margin: -0.04em -0.14em -0.08em -0.06em;
-  font-family: 'Inter', -apple-system, sans-serif;
-  font-size: clamp(1.5rem, 3.2vw, 3rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.18;
-  color: color-mix(in srgb, var(--reel-primary) 28%, #ffffff);
-  animation: reelsMaskUp 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--word-i, 0) * 55ms);
-  transition:
-    color 0.22s ease,
-    opacity 0.22s ease,
-    filter 0.22s ease,
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.22s ease;
-}
-
-/* Hero word inside each line: giant Editorial Serif Italic colored from album cover */
-.reels-word-mask.is-hero .reels-word-inner {
-  font-family: 'Instrument Serif', 'Playfair Display', Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(2.6rem, 6.2vw, 5.8rem);
-  letter-spacing: -0.015em;
-  line-height: 1.16;
-  color: color-mix(in srgb, var(--reel-primary) 52%, #ffffff);
-  text-shadow:
-    0 10px 34px rgba(0, 0, 0, 0.55),
-    0 0 26px color-mix(in srgb, var(--reel-primary) 45%, transparent);
-}
-
-/* Signature viral Reels blur-to-sharp word focus */
-.reels-word-mask.is-upcoming .reels-word-inner {
-  opacity: 0.26;
-  filter: blur(2.4px);
-}
-
-.reels-word-mask.is-spoken .reels-word-inner {
-  opacity: 0.86;
-  filter: blur(0px);
-}
-
-/* Apple Music Sing-style 60 FPS liquid karaoke fill on active word */
-.reels-word-mask.is-active .reels-word-inner {
-  opacity: 1;
-  filter: blur(0px);
-  color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--reel-accent) 0%,
-    var(--reel-accent) var(--word-fill, 100%),
-    color-mix(in srgb, var(--reel-primary) 35%, rgba(255, 255, 255, 0.52))
-      calc(var(--word-fill, 100%) + 16%)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45))
-    drop-shadow(0 0 calc(8px + var(--beat, 0) * 18px) color-mix(in srgb, var(--reel-accent) 60%, transparent));
-}
-
-/* Impact Shot for punchy 1-2 word hooks & exclamations */
-.reels-shot.shot-impact-hook .reels-word-mask {
-  overflow: visible;
-}
-
-.reels-shot.shot-impact-hook .reels-word-inner {
-  font-family: 'Inter', -apple-system, sans-serif;
-  font-style: normal;
-  font-weight: 700;
-  text-transform: uppercase;
-  font-size: clamp(3rem, 8.2vw, 7.2rem);
-  letter-spacing: 0.04em;
-  line-height: 1.05;
-  animation: impactHookIn 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* Allow 3D hero flip without mask clipping */
-.reels-word-mask.is-hero.is-active {
-  overflow: visible;
-}
-
-@keyframes impactHookIn {
-  0% {
-    opacity: 0;
-    transform: scale(1.26);
-    letter-spacing: 0.16em;
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-    letter-spacing: 0.04em;
-  }
-}
-
-/* Elastic 360° 3D flip when the hero word becomes active */
-.reels-word-mask.is-hero.is-active .reels-word-inner {
-  animation: heroWordFlip3D 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-style: preserve-3d;
-}
-
-/* Outline-to-Fill Shot: hollow stroke words fill solidly on active */
-.reels-shot.shot-outline-fill .reels-word-inner {
-  color: transparent;
-  -webkit-text-stroke: 1.4px color-mix(in srgb, var(--reel-primary) 55%, rgba(255, 255, 255, 0.72));
-  text-shadow: none;
-}
-
-.reels-shot.shot-outline-fill .reels-word-mask.is-active .reels-word-inner {
-  -webkit-text-stroke: 0px transparent;
-}
-
-/* Variable Brutal Font Mode (Unbounded — weight breathes with --beat!) */
-.reels-type-stage.font-brutal .reels-word-inner,
-.reels-type-stage.font-brutal .reels-word-mask.is-hero .reels-word-inner {
-  font-family: 'Unbounded', 'Inter', sans-serif;
-  font-style: normal;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  font-variation-settings: 'wght' calc(360 + var(--beat, 0) * 520);
-}
-
-.reels-type-stage.font-brutal .reels-word-mask.is-hero .reels-word-inner {
-  font-size: clamp(2.1rem, 5vw, 4.6rem);
-  font-variation-settings: 'wght' calc(540 + var(--beat, 0) * 360);
-}
-
 .lyrics-overlay.is-brutal-font p,
 .lyrics-scroll-stack.is-brutal-font .scroll-line {
   font-family: 'Unbounded', 'Inter', sans-serif;
@@ -421,260 +131,6 @@ body,
 .lyrics-overlay.is-brutal-font p {
   font-size: clamp(1.3rem, 2.6vw, 2.3rem);
   line-height: 1.28;
-}
-
-/* 7th Montage Shot: Mirror Echo (The Weeknd / Billie Eilish split echo layers) */
-.reels-shot.shot-mirror-echo .reels-word-mask.is-hero {
-  overflow: visible;
-}
-
-.reels-shot.shot-mirror-echo .reels-word-mask.is-hero .reels-word-inner {
-  position: relative;
-}
-
-.reels-shot.shot-mirror-echo .reels-word-mask.is-hero .reels-word-inner::before,
-.reels-shot.shot-mirror-echo .reels-word-mask.is-hero .reels-word-inner::after {
-  content: attr(data-word);
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  pointer-events: none;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--reel-accent) 55%, rgba(255, 255, 255, 0.35));
-  opacity: 0.45;
-  transition: transform 0.1s linear;
-}
-
-.reels-shot.shot-mirror-echo .reels-word-mask.is-hero .reels-word-inner::before {
-  transform: translateY(calc(-16px - var(--beat, 0) * 18px));
-}
-
-.reels-shot.shot-mirror-echo .reels-word-mask.is-hero .reels-word-inner::after {
-  transform: translateY(calc(16px + var(--beat, 0) * 18px));
-}
-
-/* 6 Montage Shot Compositions */
-.reels-shot.shot-staircase .reels-words {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.08em;
-}
-
-.reels-shot.shot-staircase .reels-word-mask.is-hero .reels-word-inner {
-  font-size: clamp(2.2rem, 5vw, 4.4rem);
-}
-
-.reels-shot.shot-staircase .reels-word-mask:nth-child(2n) {
-  margin-left: 4vw;
-}
-
-.reels-shot.shot-staircase .reels-word-mask:nth-child(3n) {
-  margin-left: 8vw;
-}
-
-.reels-shot.shot-marker-pop .reels-word-mask.is-hero .reels-word-inner {
-  background: linear-gradient(120deg, var(--reel-primary), var(--reel-accent));
-  color: #090d16;
-  font-style: normal;
-  padding: 0.04em 0.24em;
-  border-radius: 6px;
-  text-shadow: none;
-}
-
-/* Keep high contrast when hero word inside marker-pop is also the active word */
-.reels-shot.shot-marker-pop .reels-word-mask.is-hero.is-active .reels-word-inner {
-  background: #fff;
-  background-image: none;
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  color: #090d16;
-  filter: none;
-  box-shadow: 0 0 calc(14px + var(--beat, 0) * 24px) var(--reel-accent);
-}
-
-.reels-shot.shot-3d-tilt .reels-words {
-  transform: rotateX(10deg) rotateY(-8deg) rotateZ(-2deg) scale(calc(1 + var(--beat, 0) * 0.035));
-}
-
-.reels-shot.shot-split-wide .reels-words {
-  justify-content: space-between;
-  width: min(920px, 84vw);
-}
-
-.reels-shot.shot-editorial-right {
-  justify-content: flex-end;
-}
-
-.reels-shot.shot-editorial-right .reels-words {
-  justify-content: flex-end;
-  text-align: right;
-  max-width: min(740px, 72vw);
-}
-
-@keyframes ghostDrift {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -46%) scale(0.94);
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.9;
-    transform: translate(-50%, -53%) scale(1.06);
-  }
-}
-
-@keyframes reelsMaskUp {
-  0% {
-    transform: translateY(115%);
-  }
-  100% {
-    transform: translateY(0%);
-  }
-}
-
-@keyframes reelsFlip3DIn {
-  0% {
-    opacity: 0;
-    transform: rotateX(-82deg) translateY(4vh) scale(0.92);
-    filter: blur(4px);
-  }
-  100% {
-    opacity: 1;
-    transform: rotateX(0deg) translateY(0) scale(1);
-    filter: blur(0px);
-  }
-}
-
-@keyframes reelsFlip3DOut {
-  0% {
-    opacity: 0.9;
-    transform: rotateX(0deg) translateY(0) scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: rotateX(82deg) translateY(-4vh) scale(0.92);
-    filter: blur(5px);
-  }
-}
-
-@keyframes reelsRoll3DIn {
-  0% {
-    opacity: 0;
-    transform: rotateZ(-14deg) rotateY(28deg) scale(0.88);
-    filter: blur(4px);
-  }
-  100% {
-    opacity: 1;
-    transform: rotateZ(0deg) rotateY(0deg) scale(1);
-    filter: blur(0px);
-  }
-}
-
-@keyframes reelsRoll3DOut {
-  0% {
-    opacity: 0.9;
-    transform: rotateZ(0deg) rotateY(0deg) scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: rotateZ(12deg) rotateY(-26deg) scale(1.12);
-    filter: blur(6px);
-  }
-}
-
-@keyframes heroWordFlip3D {
-  0% {
-    transform: rotateX(0deg) scale(1);
-  }
-  45% {
-    transform: rotateX(195deg) scale(1.08);
-  }
-  100% {
-    transform: rotateX(360deg) scale(1);
-  }
-}
-
-@keyframes reelsCamIn {
-  0% {
-    opacity: 0;
-    transform: translateZ(-120px) scale(0.9);
-    filter: blur(4px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateZ(0) scale(1);
-    filter: blur(0px);
-  }
-}
-
-@keyframes reelsCamFlyThrough {
-  0% {
-    opacity: 0.9;
-    transform: translateZ(0) scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateZ(150px) scale(1.36);
-    filter: blur(6px);
-  }
-}
-
-@keyframes reelsWhipIn {
-  0% {
-    opacity: 0;
-    transform: translateX(10vw) skewX(-5deg);
-    filter: blur(4px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) skewX(0);
-    filter: blur(0px);
-  }
-}
-
-@keyframes reelsWhipOut {
-  0% {
-    opacity: 0.9;
-    transform: translateX(0) skewX(0);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(-12vw) skewX(5deg);
-    filter: blur(6px);
-  }
-}
-
-@keyframes reelsDropIn {
-  0% {
-    opacity: 0;
-    transform: translateY(-5vh) scale(1.05);
-    filter: blur(4px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0px);
-  }
-}
-
-@keyframes reelsDropOut {
-  0% {
-    opacity: 0.9;
-    transform: translateY(0) scale(1);
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(6vh) scale(0.94);
-    filter: blur(6px);
-  }
 }
 
 /* Arcade Stage Title Card on Track Change */
@@ -1105,7 +561,10 @@ body,
   color: rgba(255, 255, 255, 0.56);
 }
 
-.mode-pill,
+.mode-pill {
+  flex-shrink: 0;
+}
+
 .biome-tag {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1770,13 +1229,6 @@ body,
   gap: 14px;
   pointer-events: none;
   animation: interludeFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.interlude-dots.is-in-type {
-  position: relative;
-  left: auto;
-  top: auto;
-  transform: scale(calc(1 + var(--beat, 0) * 0.14));
 }
 
 @keyframes interludeFadeIn {
@@ -2543,4 +1995,295 @@ body,
   -webkit-text-stroke: 3.5px var(--lyric-accent, #fde047);
   paint-order: stroke fill;
   text-shadow: none;
+}
+
+/* ==========================================================================
+   2026 Type Stage Upgrades:
+   1. Audio-Reactive Variable Font Morphing (Roboto Flex wght + wdth)
+   2. Digital Vagueness Atmospheric Light Bleed & Vocal Bloom
+   3. Mixed Media Floating Parallax Album Cover
+   4. Section-Based Drop Overdrive (Chromatic Kick + Viewfinder Pulse)
+   5. Live 24-Bar Thin FFT Ribbon + Interactive 3D Camera Parallax
+   ========================================================================== */
+
+/* 1. Audio-Reactive Variable Font Morphing on Solid Words */
+.ae-canvas-stage .ae-world-word.variant-solid .ae-world-word-text {
+  font-family: 'Roboto Flex', 'Manrope', 'Helvetica Neue', sans-serif;
+  font-variation-settings:
+    'wght' var(--vf-wght, 780),
+    'wdth' var(--vf-wdth, 102);
+}
+
+/* 2. Digital Vagueness Atmospheric Light Bleed (dark frames only) */
+.ae-ambient-glow {
+  position: fixed;
+  inset: -18%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      46% 42% at 32% 36%,
+      color-mix(in srgb, var(--reel-primary) 26%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      40% 38% at 72% 66%,
+      color-mix(in srgb, var(--reel-accent) 16%, transparent) 0%,
+      transparent 74%
+    );
+  transform: translate3d(
+      calc(var(--cam-x, 0) * -0.06px),
+      calc(var(--cam-y, 0) * -0.06px),
+      0
+    )
+    scale(calc(1 + var(--beat, 0) * 0.08 + var(--vocal-glow, 0) * 0.06));
+  opacity: calc(0.68 + var(--vocal-glow, 0) * 0.32);
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+/* Vocal mid-band soft bloom + Section Drop Overdrive chromatic kick on active word */
+.ae-canvas-stage.is-dark .ae-world-word.is-active .ae-world-word-text {
+  text-shadow:
+    calc(var(--drop-drive, 0) * var(--kick, 0) * -4px) 0 0
+      color-mix(in srgb, var(--reel-primary) 75%, transparent),
+    calc(var(--drop-drive, 0) * var(--kick, 0) * 4px) 0 0
+      color-mix(in srgb, var(--reel-accent) 75%, transparent),
+    0 0 calc(14px + var(--vocal-glow, 0) * 34px)
+      color-mix(in srgb, var(--reel-accent) 34%, transparent);
+}
+
+.ae-canvas-stage.is-inverted .ae-world-word.is-active .ae-world-word-text {
+  text-shadow:
+    calc(var(--drop-drive, 0) * var(--kick, 0) * -3px) 0 0 rgba(255, 255, 255, 0.55),
+    calc(var(--drop-drive, 0) * var(--kick, 0) * 3px) 0 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Drop Overdrive pulse on viewfinder marks */
+.ae-canvas-stage .ae-viewfinder-mark {
+  opacity: calc(0.32 + var(--drop-drive, 0) * 0.55);
+  transform: scale(calc(1 + var(--drop-drive, 0) * var(--kick, 0) * 0.14));
+  transition: opacity 0.14s ease-out, transform 0.12s ease-out;
+}
+
+/* 3. Mixed Media Floating Parallax Cover Card (sits deep behind lyrics, never obstructs text) */
+.ae-floating-cover {
+  position: fixed;
+  width: clamp(92px, 11vw, 148px);
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+  opacity: 0.36;
+  pointer-events: none;
+  z-index: 0;
+  animation: aeFloatingCoverIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.ae-canvas-stage.is-inverted .ae-floating-cover {
+  border-color: rgba(7, 7, 9, 0.24);
+  opacity: 0.28;
+  mix-blend-mode: multiply;
+}
+
+.ae-floating-cover.pos-top-left {
+  top: 10vh;
+  left: 7vw;
+  transform: perspective(700px) rotateY(14deg) rotateZ(-5deg)
+    translate3d(calc(var(--cam-x, 0) * -0.05px), calc(var(--cam-y, 0) * -0.05px), 0);
+}
+
+.ae-floating-cover.pos-bottom-right {
+  bottom: 16vh;
+  right: 7vw;
+  transform: perspective(700px) rotateY(-14deg) rotateZ(5deg)
+    translate3d(calc(var(--cam-x, 0) * -0.05px), calc(var(--cam-y, 0) * -0.05px), 0);
+}
+
+.ae-floating-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@keyframes aeFloatingCoverIn {
+  from {
+    opacity: 0;
+    filter: saturate(0.4);
+  }
+  to {
+    filter: saturate(1.1);
+  }
+}
+
+/* 4. Interactive 3D Camera Parallax Viewport */
+.ae-camera-viewport {
+  perspective: 1200px;
+}
+
+.ae-camera-rig {
+  transform:
+    rotateX(var(--tilt-y, 0deg))
+    rotateY(var(--tilt-x, 0deg))
+    scale(
+      calc(
+        var(--cam-zoom, 1) +
+        var(--beat, 0) * 0.045 +
+        var(--energy, 0) * 0.03 +
+        var(--kick, 0) * 0.04 +
+        var(--drop-drive, 0) * 0.045
+      )
+    )
+    rotate(calc(var(--cam-rot, 0) * -1deg))
+    translate3d(calc(var(--cam-x, 0) * -1px), calc(var(--cam-y, 0) * -1px), 0);
+}
+
+/* 5. Ultra-thin Live 24-Bar FFT Spectrum Ribbon during vocals */
+.ae-live-ribbon {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 22px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.48;
+  transition: opacity 0.25s ease;
+}
+
+.stage-root:has(.hud-layer.is-visible) .ae-live-ribbon {
+  opacity: 0;
+}
+
+.ae-live-ribbon-bar {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ae-ink);
+  transform: scaleY(0.14);
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   Vocal Sustain / Stretch Animation (live FFT sustain + long-note words)
+   ========================================================================== */
+.ae-canvas-stage .ae-world-word.is-active .ae-world-word-text {
+  letter-spacing: calc(-0.04em + var(--vocal-sustain, 0) * 0.22em);
+  transition:
+    letter-spacing 0.16s ease-out,
+    transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.22s ease,
+    color 0.16s ease;
+}
+
+/* Higher specificity so Vocal Stretch cleanly overrides per-variant short entrance animations */
+.ae-canvas-stage .ae-world-word.variant-solid.is-vocal-stretch.is-active .ae-world-word-text,
+.ae-canvas-stage .ae-world-word.variant-outline.is-vocal-stretch.is-active .ae-world-word-text,
+.ae-canvas-stage .ae-world-word.variant-serif.is-vocal-stretch.is-active .ae-world-word-text,
+.ae-canvas-stage .ae-world-word.variant-hero.is-vocal-stretch.is-active .ae-world-word-text {
+  font-variation-settings:
+    'wght' var(--vf-wght, 820),
+    'wdth' 151;
+  animation: aeVocalWordLift 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Typed vowel repetition ("weirdo" -> "w e e e e i r d o o o o"):
+   each character types in sequentially while active; echo vowels collapse cleanly once spoken */
+.ae-world-word.is-vocal-stretch .ae-letter-mask.is-echo-vowel-mask {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 0;
+  opacity: 0;
+  transition: max-width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.ae-world-word.is-vocal-stretch.is-active .ae-letter-mask.is-echo-vowel-mask {
+  overflow: visible;
+  max-width: 1.15em;
+  opacity: 1;
+  transition: max-width 0.14s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--li, 0) * 55ms),
+    opacity 0.12s ease calc(var(--li, 0) * 55ms);
+}
+
+.ae-canvas-stage .ae-world-word.has-letter-split.is-vocal-stretch.is-active .ae-letter.ae-vocal-typed-char {
+  display: inline-block;
+  animation: aeVocalTypePop 0.16s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--li, 0) * 55ms) both;
+}
+
+.ae-canvas-stage .ae-world-word.has-letter-split.is-vocal-stretch.is-active .ae-letter.is-echo-vowel {
+  opacity: 0.88;
+}
+
+@keyframes aeVocalWordLift {
+  0% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1.02);
+  }
+}
+
+@keyframes aeVocalTypePop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.72);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ae-canvas-stage.is-dark .ae-world-word.is-vocal-stretch.is-active .ae-world-word-text {
+  text-shadow:
+    0 0 calc(20px + var(--vocal-sustain, 0.45) * 48px)
+      color-mix(in srgb, var(--reel-accent) 78%, transparent),
+    0 0 calc(36px + var(--vocal-glow, 0.35) * 56px)
+      color-mix(in srgb, var(--reel-primary) 55%, transparent);
+}
+
+.ae-world-word.is-vocal-stretch.is-active .ae-word-clone.clone-up {
+  animation: aeVocalCloneSpreadUp 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ae-world-word.is-vocal-stretch.is-active .ae-word-clone.clone-down {
+  animation: aeVocalCloneSpreadDown 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes aeVocalCloneSpreadUp {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scaleX(1);
+    letter-spacing: -0.02em;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-28px, -26px, 0) scaleX(1.36);
+    letter-spacing: 0.24em;
+  }
+}
+
+@keyframes aeVocalCloneSpreadDown {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scaleX(1);
+    letter-spacing: -0.02em;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(28px, 26px, 0) scaleX(1.36);
+    letter-spacing: 0.24em;
+  }
 }

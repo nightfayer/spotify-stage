@@ -1018,9 +1018,7 @@ export function App() {
           beatRef={lyricsOverlayRef}
           clockRef={playbackClockRef}
           spectrumRef={spectrumRef}
-          showBall={bouncingBall}
           fontStyle={fontStyle}
-          lyricOffsetMs={lyricOffsetMs}
         />
       )}
 
