@@ -1991,14 +1991,7 @@ body,
   text-shadow: none;
 }
 
-/* Clean Type Stage: Variable Font Morphing + Subtle Ambient Glow + 3D Parallax + Typed Vowels */
-.ae-canvas-stage .ae-world-word.variant-solid .ae-world-word-text {
-  font-family: 'Roboto Flex', 'Manrope', 'Helvetica Neue', sans-serif;
-  font-variation-settings:
-    'wght' var(--vf-wght, 780),
-    'wdth' var(--vf-wdth, 102);
-}
-
+/* Clean Type Stage: Subtle Ambient Glow + 3D Parallax + Typed Vowels (zero accordion stretch) */
 .ae-ambient-glow {
   position: fixed;
   inset: -18%;
@@ -2053,12 +2046,7 @@ body,
 
 .ae-canvas-stage .ae-world-word.is-active .ae-world-word-text {
   text-shadow: none;
-  letter-spacing: calc(-0.04em + var(--vocal-sustain, 0) * 0.12em);
-  transition:
-    letter-spacing 0.18s ease-out,
-    transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.22s ease,
-    color 0.16s ease;
+  transform: scale(1);
 }
 
 .ae-canvas-stage .ae-world-word.variant-solid.is-vocal-stretch.is-active .ae-world-word-text,
@@ -2066,9 +2054,6 @@ body,
 .ae-canvas-stage .ae-world-word.variant-serif.is-vocal-stretch.is-active .ae-world-word-text,
 .ae-canvas-stage .ae-world-word.variant-hero.is-vocal-stretch.is-active .ae-world-word-text {
   text-shadow: none;
-  font-variation-settings:
-    'wght' var(--vf-wght, 820),
-    'wdth' 135;
   animation: none;
 }
 

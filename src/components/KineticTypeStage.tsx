@@ -94,57 +94,24 @@ export const KineticTypeStage = memo(function KineticTypeStage({
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
     let rafId = 0;
-    let lastNowMs = performance.now();
     let smoothTiltX = 0;
     let smoothTiltY = 0;
-    let smoothBass = 0;
-    let smoothVocal = 0;
-    let sustainTimerMs = 0;
-    let smoothSustain = 0;
-    let lastWght = -1;
-    let lastWdth = -1;
 
     const step = (nowMs: number) => {
       rafId = requestAnimationFrame(step);
       if (document.hidden) return;
-      const dtMs = Math.min(50, Math.max(1, nowMs - lastNowMs));
-      lastNowMs = nowMs;
 
       const spec = spectrumRef.current;
-      let rawBass = 0;
-      let rawVocal = 0;
-
-      if (spec && spec.length >= 64) {
-        let bassSum = 0;
-        for (let i = 0; i < 6; i++) bassSum += spec[i];
-        rawBass = bassSum / (6 * 255);
-
-        let vocalSum = 0;
-        for (let i = 8; i < 28; i++) vocalSum += spec[i];
-        rawVocal = vocalSum / (20 * 255);
-
-        if (isInterlude) {
-          for (let i = 0; i < 16; i++) {
-            const bar = eqBarRefs.current[i];
-            if (!bar) continue;
-            const distFromCenter = Math.abs(i - 7.5) / 7.5;
-            const binIdx = Math.min(63, Math.floor(distFromCenter * 44));
-            const amp = spec[binIdx] / 255;
-            bar.style.transform = `scaleY(${(0.14 + amp * 1.35).toFixed(3)})`;
-          }
+      if (isInterlude && spec && spec.length >= 64) {
+        for (let i = 0; i < 16; i++) {
+          const bar = eqBarRefs.current[i];
+          if (!bar) continue;
+          const distFromCenter = Math.abs(i - 7.5) / 7.5;
+          const binIdx = Math.min(63, Math.floor(distFromCenter * 44));
+          const amp = spec[binIdx] / 255;
+          bar.style.transform = `scaleY(${(0.14 + amp * 1.35).toFixed(3)})`;
         }
       }
-
-      smoothBass += (rawBass - smoothBass) * (rawBass > smoothBass ? 0.35 : 0.14);
-      smoothVocal += (rawVocal - smoothVocal) * (rawVocal > smoothVocal ? 0.3 : 0.14);
-
-      if (smoothVocal > 0.16) {
-        sustainTimerMs = Math.min(1400, sustainTimerMs + dtMs);
-      } else {
-        sustainTimerMs = Math.max(0, sustainTimerMs - dtMs * 2.2);
-      }
-      const fftSustain = sustainTimerMs > 180 ? Math.min(1, (sustainTimerMs - 180) / 520) : 0;
-      smoothSustain += (fftSustain - smoothSustain) * (fftSustain > smoothSustain ? 0.25 : 0.12);
 
       // Interactive mouse 3D tilt (±3.2°) with fallback to gentle autonomous breathing after 4s idle
       const ptr = pointerTargetRef.current;
@@ -156,17 +123,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
 
       const stage = stageLocalRef.current;
       if (stage) {
-        const wght = Math.round(580 + smoothBass * 310);
-        const wdth = Math.min(151, Math.round(92 + smoothBass * 20 + smoothVocal * 10 + smoothSustain * 48));
-        if (Math.abs(wght - lastWght) >= 4) {
-          lastWght = wght;
-          stage.style.setProperty('--vf-wght', String(wght));
-        }
-        if (Math.abs(wdth - lastWdth) >= 1) {
-          lastWdth = wdth;
-          stage.style.setProperty('--vf-wdth', String(wdth));
-        }
-        stage.style.setProperty('--vocal-sustain', smoothSustain.toFixed(3));
         stage.style.setProperty('--tilt-x', `${(smoothTiltX * 3.2).toFixed(2)}deg`);
         stage.style.setProperty('--tilt-y', `${(-smoothTiltY * 2.6).toFixed(2)}deg`);
       }
