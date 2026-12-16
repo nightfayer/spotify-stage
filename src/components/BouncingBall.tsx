@@ -12,6 +12,7 @@ interface BouncingBallProps {
   lineStartMs: number;
   lineDurationMs: number;
   wordCount: number;
+  wordBoundariesMs?: number[];
   lineKey: string;
   wordSelector: string;
   pixelStyle?: boolean;
@@ -33,6 +34,7 @@ export function BouncingBall({
   lineStartMs,
   lineDurationMs,
   wordCount,
+  wordBoundariesMs,
   lineKey,
   wordSelector,
   pixelStyle = false,
@@ -42,6 +44,8 @@ export function BouncingBall({
 }: BouncingBallProps) {
   const ballRef = useRef<HTMLSpanElement | null>(null);
   const pointsRef = useRef<WordPoint[]>([]);
+  const boundariesRef = useRef<number[] | undefined>(wordBoundariesMs);
+  boundariesRef.current = wordBoundariesMs;
 
   useEffect(() => {
     const measureWords = () => {
@@ -90,20 +94,50 @@ export function BouncingBall({
       if (!clock.isPlaying && liveMs === lastLiveMs) return;
       lastLiveMs = liveMs;
 
-      const span = Math.max(800, lineDurationMs * 0.82);
-      const elapsed = Math.max(0, liveMs - lineStartMs);
-      const progress = Math.min(1, elapsed / span);
       const count = Math.min(pts.length, Math.max(1, wordCount));
+      const boundaries = boundariesRef.current;
 
-      // Continuous float position along the words [0 .. count]
-      const rawFloat = progress * count;
-      const wordFloat = Math.min(count - 1, rawFloat);
-      const i = Math.floor(wordFloat);
+      let i = 0;
+      let f = 0;
+      let activeFill = 0;
+
+      if (boundaries && boundaries.length >= count + 1) {
+        if (liveMs <= boundaries[0]) {
+          i = 0;
+          f = 0;
+          activeFill = 0;
+        } else if (liveMs >= boundaries[count]) {
+          i = count - 1;
+          f = 1;
+          activeFill = 1;
+        } else {
+          for (let k = 0; k < count; k++) {
+            if (liveMs >= boundaries[k]) {
+              i = k;
+            } else {
+              break;
+            }
+          }
+          const wStart = boundaries[i];
+          const wEnd = Math.max(wStart + 1, boundaries[i + 1]);
+          const localProgress = Math.min(1, Math.max(0, (liveMs - wStart) / (wEnd - wStart)));
+          f = i === count - 1 ? 0 : localProgress;
+          activeFill = localProgress;
+        }
+      } else {
+        const span = Math.max(800, lineDurationMs * 0.82);
+        const elapsed = Math.max(0, liveMs - lineStartMs);
+        const progress = Math.min(1, elapsed / span);
+        const rawFloat = progress * count;
+        const wordFloat = Math.min(count - 1, rawFloat);
+        i = Math.floor(wordFloat);
+        f = wordFloat - i;
+        activeFill = i === count - 1 ? Math.min(1, rawFloat - i) : f;
+      }
+
       const next = Math.min(count - 1, i + 1);
-      const f = wordFloat - i;
 
       // Drive 60+ FPS liquid fill (--word-fill) only when percentage actually changes
-      const activeFill = i === count - 1 ? Math.min(1, rawFloat - i) : f;
       for (let k = 0; k < count; k++) {
         const fillPct = k < i ? 100 : k > i ? 0 : Math.round(activeFill * 100);
         if (pts[k].lastFill !== fillPct) {

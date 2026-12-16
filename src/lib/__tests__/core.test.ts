@@ -3,10 +3,12 @@ import { boxesOverlap, layoutLineInWorld } from '../kineticLayout';
 import {
   buildPlainLyrics,
   cleanTrackTitle,
+  computeWordBoundariesMs,
   getActiveLyricState,
   isInstrumentalGap,
   normalizeForMatch,
   parseLrc,
+  reconcilePlaybackClock,
 } from '../lyrics';
 import { boostVibrantColor, ensureReadablePalette, resolveBiomeForGenres } from '../palette';
 
@@ -69,6 +71,64 @@ describe('lyrics utilities', () => {
     expect(lines[0].timeMs).toBe(6000);
     expect(lines[2].timeMs).toBeGreaterThan(lines[1].timeMs);
     expect(lines[2].timeMs).toBeLessThan(92_000);
+  });
+
+  it('parses Enhanced LRC <mm:ss.xx> word timestamps and selects exact active words', () => {
+    const enhanced = '[00:10.00] <00:10.00>I <00:10.40>feel <00:11.80>alive\n[00:14.00] Next line';
+    const parsed = parseLrc(enhanced);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0].text).toBe('I feel alive');
+    expect(parsed[0].words).toEqual([
+      { timeMs: 10_000, text: 'I' },
+      { timeMs: 10_400, text: 'feel' },
+      { timeMs: 11_800, text: 'alive' },
+    ]);
+
+    expect(getActiveLyricState(parsed, 10_200)?.activeWordIndex).toBe(0);
+    expect(getActiveLyricState(parsed, 10_500)?.activeWordIndex).toBe(1);
+    expect(getActiveLyricState(parsed, 11_750)?.activeWordIndex).toBe(1);
+    expect(getActiveLyricState(parsed, 11_850)?.activeWordIndex).toBe(2);
+  });
+
+  it('weights word durations by syllables and punctuation instead of equal splits', () => {
+    const line = { timeMs: 1000, text: 'I am unforgettable, yes' };
+    const words = line.text.split(' ');
+    const bounds = computeWordBoundariesMs(line, words, 4200);
+    expect(bounds).toHaveLength(5);
+
+    const shortWordDur = bounds[1] - bounds[0]; // "I"
+    const longWordDur = bounds[3] - bounds[2]; // "unforgettable,"
+    expect(longWordDur).toBeGreaterThan(shortWordDur * 2.5);
+  });
+
+  it('caps singing duration on short lines before long instrumental pauses', () => {
+    const line = { timeMs: 10_000, text: 'Hey, stop now' };
+    const words = line.text.split(' ');
+    const bounds = computeWordBoundariesMs(line, words, 16_000);
+    const totalSungMs = bounds[bounds.length - 1] - bounds[0];
+    // 3 short words before a 6s gap should finish naturally (< 2.5s), not crawl for 5s
+    expect(totalSungMs).toBeLessThan(2600);
+    expect(totalSungMs).toBeGreaterThan(900);
+  });
+
+  it('reconciles Spotify playback clock via PLL (filters jitter, pulls drift, snaps seeks)', () => {
+    const base = { progressMs: 10_000, updatedAt: 1000, isPlaying: true };
+
+    // Small network jitter (+100ms): gentle 15% correction
+    const jitter = reconcilePlaybackClock(base, { progressMs: 12_100, sampledAt: 3000, isPlaying: true }, false);
+    expect(jitter.progressMs).toBeCloseTo(12_015, 0);
+
+    // Moderate drift (+600ms): smooth 45% pull
+    const moderate = reconcilePlaybackClock(base, { progressMs: 12_600, sampledAt: 3000, isPlaying: true }, false);
+    expect(moderate.progressMs).toBeCloseTo(12_270, 0);
+
+    // Large manual seek (+5000ms): instant snap
+    const seek = reconcilePlaybackClock(base, { progressMs: 17_000, sampledAt: 3000, isPlaying: true }, false);
+    expect(seek.progressMs).toBe(17_000);
+
+    // Track change: instant snap
+    const nextTrack = reconcilePlaybackClock(base, { progressMs: 250, sampledAt: 3000, isPlaying: true }, true);
+    expect(nextTrack.progressMs).toBe(250);
   });
 });
 

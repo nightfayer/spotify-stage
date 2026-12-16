@@ -23,9 +23,15 @@ export interface TrackPalette {
   background: string;
 }
 
+export interface LyricWordTiming {
+  timeMs: number;
+  text: string;
+}
+
 export interface LyricLine {
   timeMs: number;
   text: string;
+  words?: LyricWordTiming[];
 }
 
 export interface TrackState {

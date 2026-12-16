@@ -1,6 +1,62 @@
-import type { LyricLine } from '../types';
+import type { LyricLine, LyricWordTiming } from '../types';
 
 const LRC_TAG_RE = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+const ENHANCED_WORD_TAG_RE = /<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>/g;
+const VOWEL_GROUP_RE = /[aeiouyаеёиоуыэюя]+/gi;
+
+function parseTimestampMs(minStr: string, secStr: string, rawFrac?: string): number {
+  const minutes = Number(minStr);
+  const seconds = Number(secStr);
+  const fracStr = rawFrac ?? '0';
+  const frac =
+    fracStr.length === 1
+      ? Number(fracStr) * 100
+      : fracStr.length === 2
+        ? Number(fracStr) * 10
+        : Number(fracStr);
+  return minutes * 60_000 + seconds * 1000 + frac;
+}
+
+function parseEnhancedWords(rawBody: string, lineTimeMs: number): {
+  text: string;
+  words?: LyricWordTiming[];
+} {
+  ENHANCED_WORD_TAG_RE.lastIndex = 0;
+  if (!ENHANCED_WORD_TAG_RE.test(rawBody)) {
+    return { text: rawBody.trim() };
+  }
+
+  ENHANCED_WORD_TAG_RE.lastIndex = 0;
+  const timedWords: LyricWordTiming[] = [];
+  let cursor = 0;
+  let currentTimeMs = lineTimeMs;
+  let match: RegExpExecArray | null;
+
+  const pushSegment = (segment: string, startMs: number) => {
+    const tokens = segment.trim().split(/\s+/).filter(Boolean);
+    for (const token of tokens) {
+      timedWords.push({ timeMs: startMs, text: token });
+    }
+  };
+
+  while ((match = ENHANCED_WORD_TAG_RE.exec(rawBody)) !== null) {
+    if (match.index > cursor) {
+      pushSegment(rawBody.slice(cursor, match.index), currentTimeMs);
+    }
+    currentTimeMs = parseTimestampMs(match[1], match[2], match[3]);
+    cursor = match.index + match[0].length;
+  }
+
+  if (cursor < rawBody.length) {
+    pushSegment(rawBody.slice(cursor), currentTimeMs);
+  }
+
+  const cleanText = timedWords.map((w) => w.text).join(' ');
+  return {
+    text: cleanText,
+    words: timedWords.length > 0 ? timedWords : undefined,
+  };
+}
 
 export function parseLrc(lrcText: string): LyricLine[] {
   const lines: LyricLine[] = [];
@@ -13,24 +69,31 @@ export function parseLrc(lrcText: string): LyricLine[] {
     let match: RegExpExecArray | null;
     LRC_TAG_RE.lastIndex = 0;
     while ((match = LRC_TAG_RE.exec(trimmed)) !== null) {
-      const minutes = Number(match[1]);
-      const seconds = Number(match[2]);
-      const rawFrac = match[3] ?? '0';
-      const frac =
-        rawFrac.length === 1
-          ? Number(rawFrac) * 100
-          : rawFrac.length === 2
-            ? Number(rawFrac) * 10
-            : Number(rawFrac);
-      timestamps.push(minutes * 60_000 + seconds * 1000 + frac);
+      timestamps.push(parseTimestampMs(match[1], match[2], match[3]));
     }
 
     if (timestamps.length === 0) continue;
-    const text = trimmed.replace(LRC_TAG_RE, '').trim();
-    if (!text) continue;
+    const rawBody = trimmed.replace(LRC_TAG_RE, '').trim();
+    if (!rawBody) continue;
+
+    const firstTimeMs = timestamps[0];
+    const parsedBody = parseEnhancedWords(rawBody, firstTimeMs);
+    if (!parsedBody.text) continue;
 
     for (const timeMs of timestamps) {
-      lines.push({ timeMs, text });
+      if (parsedBody.words) {
+        const delta = timeMs - firstTimeMs;
+        lines.push({
+          timeMs,
+          text: parsedBody.text,
+          words: parsedBody.words.map((w) => ({
+            timeMs: Math.max(0, w.timeMs + delta),
+            text: w.text,
+          })),
+        });
+      } else {
+        lines.push({ timeMs, text: parsedBody.text });
+      }
     }
   }
 
@@ -344,6 +407,128 @@ export interface ActiveLyricState {
   activeWordIndex: number;
   lineStartMs: number;
   lineDurationMs: number;
+  /** Per-word start/end timestamps in ms (length === words.length + 1) */
+  wordBoundariesMs: number[];
+}
+
+/**
+ * Estimates relative spoken/sung duration weight for a word using syllable count,
+ * character length, elongated vowels, and trailing punctuation pauses.
+ */
+export function estimateWordWeight(word: string): number {
+  const clean = word.replace(/[^a-zA-Zа-яА-ЯёЁ0-9]/g, '');
+  const vowelMatches = clean.match(VOWEL_GROUP_RE);
+  const syllables = vowelMatches ? vowelMatches.length : Math.max(1, Math.ceil(clean.length / 3));
+
+  let weight = syllables * 0.72 + clean.length * 0.14 + 0.35;
+
+  // Elongated spelling ("beliiiiieve", "даааа") naturally holds longer
+  if (/([a-zA-Zа-яА-ЯёЁ])\1{2,}/.test(word)) {
+    weight += 0.8;
+  }
+
+  // Trailing punctuation indicates a breath or phrase pause
+  if (/[.!?…]+$/.test(word)) {
+    weight += 0.85;
+  } else if (/[,;:—–-]+$/.test(word)) {
+    weight += 0.65;
+  }
+
+  return weight;
+}
+
+/**
+ * Computes per-word start/end boundaries (length = words.length + 1) in ms.
+ * Uses Enhanced LRC word timestamps when available; otherwise distributes time
+ * by syllable/punctuation weight with a natural singing-rate cap before long pauses.
+ */
+export function computeWordBoundariesMs(
+  line: LyricLine,
+  words: string[],
+  nextLineTimeMs: number
+): number[] {
+  const count = words.length;
+  if (count === 0) return [line.timeMs];
+
+  const rawGap = Math.max(600, nextLineTimeMs - line.timeMs);
+
+  // 1. Exact Enhanced LRC per-word timestamps (<mm:ss.xx>)
+  if (line.words && line.words.length === count) {
+    const boundaries = new Array<number>(count + 1);
+    for (let i = 0; i < count; i++) {
+      const t = line.words[i].timeMs;
+      boundaries[i] = i === 0 ? t : Math.max(boundaries[i - 1] + 40, t);
+    }
+    const lastWeightMs = Math.max(320, estimateWordWeight(words[count - 1]) * 260);
+    const maxEnd = Math.max(boundaries[count - 1] + 220, nextLineTimeMs - 60);
+    boundaries[count] = Math.min(maxEnd, boundaries[count - 1] + lastWeightMs);
+    return boundaries;
+  }
+
+  // 2. Syllable & punctuation-weighted timing + natural singing-rate cap
+  const weights = words.map(estimateWordWeight);
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+
+  // Cap singing duration so short lines before a 4-6s pause don't crawl in slow motion
+  const naturalCapMs = Math.max(950, totalWeight * 340);
+  const activeDurationMs = Math.min(Math.max(650, rawGap * 0.88), naturalCapMs, 6500);
+
+  const boundaries = new Array<number>(count + 1);
+  let cursor = line.timeMs;
+  boundaries[0] = cursor;
+  for (let i = 0; i < count; i++) {
+    cursor += activeDurationMs * (weights[i] / totalWeight);
+    boundaries[i + 1] = cursor;
+  }
+  return boundaries;
+}
+
+export interface ClockState {
+  progressMs: number;
+  updatedAt: number;
+  isPlaying: boolean;
+}
+
+/**
+ * Phase-Locked Loop (PLL) clock reconciliation for Spotify polling:
+ * - Track change, first sync, or play/pause toggle -> snap immediately
+ * - Drift >= 1500ms (manual seek) -> snap immediately
+ * - Drift 180..1500ms -> smooth pull (45%) to eliminate abrupt lyric jumps
+ * - Drift < 180ms (network jitter) -> gentle 15% correction for rock-steady timing
+ */
+export function reconcilePlaybackClock(
+  prev: ClockState,
+  snapshot: { progressMs: number; sampledAt: number; isPlaying: boolean },
+  trackChanged: boolean
+): ClockState {
+  if (trackChanged || prev.updatedAt <= 0 || prev.isPlaying !== snapshot.isPlaying) {
+    return {
+      progressMs: Math.max(0, snapshot.progressMs),
+      updatedAt: snapshot.sampledAt,
+      isPlaying: snapshot.isPlaying,
+    };
+  }
+
+  const predictedMs = prev.isPlaying
+    ? prev.progressMs + (snapshot.sampledAt - prev.updatedAt)
+    : prev.progressMs;
+  const driftMs = snapshot.progressMs - predictedMs;
+  const absDrift = Math.abs(driftMs);
+
+  let correctedMs: number;
+  if (absDrift >= 1500) {
+    correctedMs = snapshot.progressMs;
+  } else if (absDrift >= 180) {
+    correctedMs = predictedMs + driftMs * 0.45;
+  } else {
+    correctedMs = predictedMs + driftMs * 0.15;
+  }
+
+  return {
+    progressMs: Math.max(0, correctedMs),
+    updatedAt: snapshot.sampledAt,
+    isPlaying: snapshot.isPlaying,
+  };
 }
 
 /**
@@ -407,14 +592,18 @@ export function getActiveLyricState(
   const current = lines[activeIdx];
   const nextTime = lines[activeIdx + 1]?.timeMs ?? current.timeMs + 4500;
   const span = Math.max(800, Math.min(6000, nextTime - current.timeMs));
-  const elapsed = Math.max(0, progressMs - current.timeMs);
-  const progress = Math.min(1, elapsed / (span * 0.82));
 
   const words = current.text.split(/\s+/).filter(Boolean);
-  const activeWordIndex = Math.min(
-    words.length - 1,
-    Math.floor(progress * words.length)
-  );
+  const wordBoundariesMs = computeWordBoundariesMs(current, words, nextTime);
+
+  let activeWordIndex = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (progressMs >= wordBoundariesMs[i]) {
+      activeWordIndex = i;
+    } else {
+      break;
+    }
+  }
 
   return {
     index: activeIdx,
@@ -427,5 +616,6 @@ export function getActiveLyricState(
     activeWordIndex,
     lineStartMs: current.timeMs,
     lineDurationMs: span,
+    wordBoundariesMs,
   };
 }

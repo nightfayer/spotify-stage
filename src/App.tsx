@@ -28,6 +28,7 @@ import {
   fetchSyncedLyrics,
   getActiveLyricState,
   isInstrumentalGap,
+  reconcilePlaybackClock,
   type ActiveLyricState,
 } from './lib/lyrics';
 import {
@@ -419,14 +420,20 @@ export function App() {
         }
         setStatusNotice(null);
 
-        // Update high-precision playback clock immediately with RTT-compensated timestamp
-        playbackClockRef.current = {
-          progressMs: snapshot.progressMs,
-          updatedAt: snapshot.sampledAt,
-          isPlaying: snapshot.isPlaying,
-        };
-
         const trackChanged = snapshot.id !== lastTrackIdRef.current;
+
+        // Smooth PLL clock reconciliation: filters Spotify poll jitter (<180ms),
+        // gently pulls moderate drift (180..1500ms), and snaps on seeks / track changes
+        playbackClockRef.current = reconcilePlaybackClock(
+          playbackClockRef.current,
+          {
+            progressMs: snapshot.progressMs,
+            sampledAt: snapshot.sampledAt,
+            isPlaying: snapshot.isPlaying,
+          },
+          trackChanged
+        );
+
         if (trackChanged) {
           lastTrackIdRef.current = snapshot.id;
           lyricsAbort?.abort();
@@ -1068,6 +1075,7 @@ export function App() {
               lineStartMs={activeLyric.lineStartMs}
               lineDurationMs={activeLyric.lineDurationMs}
               wordCount={activeLyric.words.length}
+              wordBoundariesMs={activeLyric.wordBoundariesMs}
               lineKey={`${track.id}-${activeLyric.index}`}
               wordSelector=".lyric-word"
               pixelStyle={fontStyle === 'pixel'}
@@ -1135,6 +1143,7 @@ export function App() {
               lineStartMs={activeLyric.lineStartMs}
               lineDurationMs={activeLyric.lineDurationMs}
               wordCount={activeLyric.words.length}
+              wordBoundariesMs={activeLyric.wordBoundariesMs}
               lineKey={`scroll-${track.id}-${activeLyric.index}`}
               wordSelector=".lyric-word"
               pixelStyle={fontStyle === 'pixel'}
