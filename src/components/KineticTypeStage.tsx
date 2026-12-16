@@ -15,7 +15,8 @@ interface KineticTypeStageProps {
   clockRef: React.RefObject<PlaybackClock>;
   spectrumRef: React.RefObject<Uint8Array | null>;
   fontStyle: FontStyleMode;
-  video: MusicVideoSource | null;
+  videos: MusicVideoSource[];
+  onActiveVideoChange?: (source: MusicVideoSource | null) => void;
 }
 
 const VOWEL_RE = /[aeiouyаеёиоуыэюя]/i;
@@ -72,7 +73,8 @@ export const KineticTypeStage = memo(function KineticTypeStage({
   clockRef,
   spectrumRef,
   fontStyle,
-  video,
+  videos,
+  onActiveVideoChange,
 }: KineticTypeStageProps) {
   const topProgressFillRef = useRef<HTMLDivElement | null>(null);
   const eqBarRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -304,10 +306,11 @@ export const KineticTypeStage = memo(function KineticTypeStage({
     >
       {/* Subtle official music video layer behind typography when available */}
       <MusicVideoBackdrop
-        video={video}
+        videos={videos}
         isPlaying={track.isPlaying}
         mode={isInverted ? 'type-inverted' : 'type-dark'}
         tintColor={isInverted ? coverTheme.invertedBg : coverTheme.darkBg}
+        onActiveSourceChange={onActiveVideoChange}
       />
 
       {/* Subtle atmospheric light bleed on dark frames */}

@@ -33,7 +33,7 @@ import {
   type ActiveLyricState,
 } from './lib/lyrics';
 import {
-  fetchOfficialMusicVideo,
+  fetchOfficialMusicVideos,
   getStoredYoutubeApiKey,
   saveYoutubeApiKey,
   type MusicVideoSource,
@@ -156,7 +156,8 @@ export function App() {
   const [fontStyle, setFontStyle] = useState<FontStyleMode>(initialPrefs.fontStyle ?? 'pixel');
   const [bouncingBall, setBouncingBall] = useState(initialPrefs.bouncingBall ?? true);
   const [bgVideoEnabled, setBgVideoEnabled] = useState(initialPrefs.bgVideoEnabled ?? true);
-  const [musicVideo, setMusicVideo] = useState<MusicVideoSource | null>(null);
+  const [musicVideos, setMusicVideos] = useState<MusicVideoSource[]>([]);
+  const [activeMusicVideo, setActiveMusicVideo] = useState<MusicVideoSource | null>(null);
   const [youtubeApiKey, setYoutubeApiKey] = useState(() => getStoredYoutubeApiKey());
   const [ytKeyDraft, setYtKeyDraft] = useState(() => getStoredYoutubeApiKey());
   const youtubeApiKeyRef = useRef(youtubeApiKey);
@@ -274,22 +275,25 @@ export function App() {
     [effectiveTrack.palette]
   );
 
-  // Fetch official music video (iTunes HD -> optional YouTube API fallback) when track changes
+  // Fetch ordered official music video candidates (YouTube -> iTunes HD automatic fallback)
   useEffect(() => {
     if (!bgVideoEnabled) {
-      setMusicVideo(null);
+      setMusicVideos([]);
+      setActiveMusicVideo(null);
       return;
     }
     const controller = new AbortController();
-    setMusicVideo(null);
-    void fetchOfficialMusicVideo(
+    setMusicVideos([]);
+    setActiveMusicVideo(null);
+    void fetchOfficialMusicVideos(
       track.artist,
       track.title,
       controller.signal,
       youtubeApiKey
-    ).then((mv) => {
+    ).then((list) => {
       if (!controller.signal.aborted) {
-        setMusicVideo(mv);
+        setMusicVideos(list);
+        setActiveMusicVideo(list[0] ?? null);
       }
     });
     return () => controller.abort();
@@ -525,7 +529,7 @@ export function App() {
             }
             if (next.artist && next.title) {
               void fetchSyncedLyrics(next.artist, next.title, next.durationMs);
-              void fetchOfficialMusicVideo(next.artist, next.title, undefined, youtubeApiKeyRef.current);
+              void fetchOfficialMusicVideos(next.artist, next.title, undefined, youtubeApiKeyRef.current);
             }
           });
         } else {
@@ -1047,12 +1051,13 @@ export function App() {
       />
 
       {/* Subtle official music video backdrop over WebGL scenes when available */}
-      {!isStageOccluded && bgVideoEnabled && musicVideo && (
+      {!isStageOccluded && bgVideoEnabled && musicVideos.length > 0 && (
         <MusicVideoBackdrop
-          video={musicVideo}
+          videos={musicVideos}
           isPlaying={track.isPlaying}
           mode="webgl"
           tintColor={coverTheme.darkBg}
+          onActiveSourceChange={setActiveMusicVideo}
         />
       )}
 
@@ -1085,7 +1090,8 @@ export function App() {
           clockRef={playbackClockRef}
           spectrumRef={spectrumRef}
           fontStyle={fontStyle}
-          video={bgVideoEnabled ? musicVideo : null}
+          videos={bgVideoEnabled ? musicVideos : []}
+          onActiveVideoChange={setActiveMusicVideo}
         />
       )}
 
@@ -1425,9 +1431,9 @@ export function App() {
               <div className="tune-row-toggle">
                 <span className="tune-label">
                   Клип на фоне (V)
-                  {bgVideoEnabled && musicVideo && (
+                  {bgVideoEnabled && activeMusicVideo && (
                     <span className="tune-source-tag">
-                      {musicVideo.kind === 'video' ? 'iTunes HD' : 'YouTube'}
+                      {activeMusicVideo.kind === 'video' ? 'iTunes HD' : 'YouTube'}
                     </span>
                   )}
                 </span>
@@ -1441,7 +1447,7 @@ export function App() {
               </div>
               {bgVideoEnabled && (
                 <div className="tune-group">
-                  <span className="tune-label">YouTube API ключ (фолбэк клипов)</span>
+                  <span className="tune-label">YouTube API ключ (YouTube → iTunes)</span>
                   <div className="tune-key-row">
                     <input
                       type="password"

@@ -58,7 +58,7 @@ export function saveYoutubeApiKey(key: string): void {
   }
 }
 
-const videoCache = new Map<string, MusicVideoSource | null>();
+const videoCache = new Map<string, MusicVideoSource[]>();
 
 function artistMatchesVideo(spotifyArtist: string, candidateText: string): boolean {
   const normCand = normalizeForMatch(candidateText);
@@ -238,57 +238,73 @@ async function queryYoutubeVideos(
   return Array.isArray(data?.items) ? data.items : [];
 }
 
-/**
- * Fetches an official music video for the given track:
- * 1) Apple iTunes Music Video API (clean 1080p .m4v, zero UI/ads)
- * 2) Optional YouTube Data API v3 fallback when user provides a free API key
- */
-export async function fetchOfficialMusicVideo(
+async function searchItunesBest(
   artist: string,
-  title: string,
-  signal?: AbortSignal,
-  youtubeApiKey?: string
+  cleanArtist: string,
+  cleanedTitle: string,
+  signal?: AbortSignal
 ): Promise<MusicVideoSource | null> {
-  const cleanArtist = artist.split(',')[0].trim();
-  const cleanedTitle = cleanTrackTitle(title) || title;
-  if (!cleanArtist || !cleanedTitle) return null;
-
-  const ytKey = youtubeApiKey?.trim() ?? '';
-  const cacheKey = `${cleanArtist.toLowerCase()}::${cleanedTitle.toLowerCase()}::${ytKey ? 'yt' : 'it'}`;
-  if (videoCache.has(cacheKey)) {
-    return videoCache.get(cacheKey) ?? null;
-  }
-
   const term = `${cleanArtist} ${cleanedTitle}`;
   const hasCyrillic = /[а-яА-ЯёЁ]/.test(term);
 
-  // 1. iTunes Search API (clean direct HD video stream)
-  let picked: MusicVideoSource | null = null;
   if (hasCyrillic) {
     const [usResults, ruResults] = await Promise.all([
       queryItunesVideos(term, null, signal),
       queryItunesVideos(term, 'RU', signal),
     ]);
     if (signal?.aborted) return null;
-    picked = pickBestMusicVideo([...ruResults, ...usResults], artist, cleanedTitle);
+    return pickBestMusicVideo([...ruResults, ...usResults], artist, cleanedTitle);
+  }
+
+  const usResults = await queryItunesVideos(term, null, signal);
+  if (signal?.aborted) return null;
+  const pickedUs = pickBestMusicVideo(usResults, artist, cleanedTitle);
+  if (pickedUs) return pickedUs;
+
+  const ruResults = await queryItunesVideos(term, 'RU', signal);
+  if (signal?.aborted) return null;
+  return pickBestMusicVideo(ruResults, artist, cleanedTitle);
+}
+
+/**
+ * Fetches ordered official music video candidates for the given track:
+ * 1) YouTube Data API v3 (full official MV when API key is configured)
+ * 2) Apple iTunes Music Video API (1080p .m4v) as automatic fallback if YouTube
+ *    is unavailable, blocked, unembeddable, or no key is set.
+ */
+export async function fetchOfficialMusicVideos(
+  artist: string,
+  title: string,
+  signal?: AbortSignal,
+  youtubeApiKey?: string
+): Promise<MusicVideoSource[]> {
+  const cleanArtist = artist.split(',')[0].trim();
+  const cleanedTitle = cleanTrackTitle(title) || title;
+  if (!cleanArtist || !cleanedTitle) return [];
+
+  const ytKey = youtubeApiKey?.trim() ?? '';
+  const cacheKey = `${cleanArtist.toLowerCase()}::${cleanedTitle.toLowerCase()}::${ytKey ? 'yt' : 'it'}`;
+  const cached = videoCache.get(cacheKey);
+  if (cached) return cached;
+
+  const candidates: MusicVideoSource[] = [];
+
+  if (ytKey) {
+    const [ytItems, itunesPick] = await Promise.all([
+      queryYoutubeVideos(cleanArtist, cleanedTitle, ytKey, signal),
+      searchItunesBest(artist, cleanArtist, cleanedTitle, signal),
+    ]);
+    if (signal?.aborted) return [];
+
+    const ytPick = pickBestYoutubeVideo(ytItems, artist, cleanedTitle);
+    if (ytPick) candidates.push(ytPick);
+    if (itunesPick) candidates.push(itunesPick);
   } else {
-    const usResults = await queryItunesVideos(term, null, signal);
-    if (signal?.aborted) return null;
-    picked = pickBestMusicVideo(usResults, artist, cleanedTitle);
-    if (!picked) {
-      const ruResults = await queryItunesVideos(term, 'RU', signal);
-      if (signal?.aborted) return null;
-      picked = pickBestMusicVideo(ruResults, artist, cleanedTitle);
-    }
+    const itunesPick = await searchItunesBest(artist, cleanArtist, cleanedTitle, signal);
+    if (signal?.aborted) return [];
+    if (itunesPick) candidates.push(itunesPick);
   }
 
-  // 2. YouTube Data API v3 fallback if iTunes had no official clip
-  if (!picked && ytKey) {
-    const ytItems = await queryYoutubeVideos(cleanArtist, cleanedTitle, ytKey, signal);
-    if (signal?.aborted) return null;
-    picked = pickBestYoutubeVideo(ytItems, artist, cleanedTitle);
-  }
-
-  videoCache.set(cacheKey, picked);
-  return picked;
+  videoCache.set(cacheKey, candidates);
+  return candidates;
 }
