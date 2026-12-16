@@ -1546,47 +1546,45 @@ body,
 
 @keyframes aeWordSquash {
   0% {
-    transform: scale(0.78, 1.12) translate3d(0, 14px, 0);
-  }
-  55% {
-    transform: scale(1.07, 0.94) translate3d(0, -2px, 0);
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
   }
   100% {
-    transform: scale(calc(1.03 + var(--beat, 0) * 0.04));
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes aeWordWipe {
   0% {
     clip-path: inset(-12% 100% -18% -12%);
-    transform: translate3d(-12px, 0, 0);
+    transform: translate3d(-10px, 0, 0);
   }
   100% {
     clip-path: inset(-12% -12% -18% -12%);
-    transform: translate3d(0, 0, 0) scale(calc(1.02 + var(--beat, 0) * 0.03));
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes aeWordDropZoom {
   0% {
     opacity: 0;
-    transform: scale(1.24) translate3d(0, -10px, 0);
+    transform: translate3d(0, -10px, 0) scale(1.06);
   }
   100% {
     opacity: 1;
-    transform: scale(calc(1.02 + var(--beat, 0) * 0.04)) translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes aeWordHeroPunch {
   0% {
-    transform: scale(0.68);
-  }
-  50% {
-    transform: scale(1.09);
+    opacity: 0;
+    transform: scale(0.92);
   }
   100% {
-    transform: scale(calc(1.04 + var(--beat, 0) * 0.05));
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -1788,24 +1786,20 @@ body,
   }
 }
 
-/* Style B: Elastic Pop (letters spring out one by one with juicy overshoot) */
+/* Style B: Crisp Sequential Rise (clean no-bounce lift) */
 .ae-world-word.letter-fx-elastic.is-active .ae-letter {
-  animation: aeLetterElastic 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  animation-delay: calc(var(--li, 0) * 36ms);
+  animation: aeLetterElastic 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--li, 0) * 32ms);
 }
 
 @keyframes aeLetterElastic {
   0% {
     opacity: 0;
-    transform: translate3d(0, 26px, 0) scale(0.28);
-  }
-  65% {
-    opacity: 1;
-    transform: translate3d(0, -4px, 0) scale(1.12);
+    transform: translate3d(0, 14px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -1997,16 +1991,7 @@ body,
   text-shadow: none;
 }
 
-/* ==========================================================================
-   2026 Type Stage Upgrades:
-   1. Audio-Reactive Variable Font Morphing (Roboto Flex wght + wdth)
-   2. Digital Vagueness Atmospheric Light Bleed & Vocal Bloom
-   3. Mixed Media Floating Parallax Album Cover
-   4. Section-Based Drop Overdrive (Chromatic Kick + Viewfinder Pulse)
-   5. Live 24-Bar Thin FFT Ribbon + Interactive 3D Camera Parallax
-   ========================================================================== */
-
-/* 1. Audio-Reactive Variable Font Morphing on Solid Words */
+/* Clean Type Stage: Variable Font Morphing + Subtle Ambient Glow + 3D Parallax + Typed Vowels */
 .ae-canvas-stage .ae-world-word.variant-solid .ae-world-word-text {
   font-family: 'Roboto Flex', 'Manrope', 'Helvetica Neue', sans-serif;
   font-variation-settings:
@@ -2014,7 +1999,6 @@ body,
     'wdth' var(--vf-wdth, 102);
 }
 
-/* 2. Digital Vagueness Atmospheric Light Bleed (dark frames only) */
 .ae-ambient-glow {
   position: fixed;
   inset: -18%;
@@ -2023,12 +2007,12 @@ body,
   background:
     radial-gradient(
       46% 42% at 32% 36%,
-      color-mix(in srgb, var(--reel-primary) 26%, transparent) 0%,
+      color-mix(in srgb, var(--reel-primary) 22%, transparent) 0%,
       transparent 72%
     ),
     radial-gradient(
       40% 38% at 72% 66%,
-      color-mix(in srgb, var(--reel-accent) 16%, transparent) 0%,
+      color-mix(in srgb, var(--reel-accent) 12%, transparent) 0%,
       transparent 74%
     );
   transform: translate3d(
@@ -2036,90 +2020,12 @@ body,
       calc(var(--cam-y, 0) * -0.06px),
       0
     )
-    scale(calc(1 + var(--beat, 0) * 0.08 + var(--vocal-glow, 0) * 0.06));
-  opacity: calc(0.68 + var(--vocal-glow, 0) * 0.32);
+    scale(calc(1 + var(--beat, 0) * 0.06));
+  opacity: 0.72;
   transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, opacity;
+  will-change: transform;
 }
 
-/* Vocal mid-band soft bloom + Section Drop Overdrive chromatic kick on active word */
-.ae-canvas-stage.is-dark .ae-world-word.is-active .ae-world-word-text {
-  text-shadow:
-    calc(var(--drop-drive, 0) * var(--kick, 0) * -4px) 0 0
-      color-mix(in srgb, var(--reel-primary) 75%, transparent),
-    calc(var(--drop-drive, 0) * var(--kick, 0) * 4px) 0 0
-      color-mix(in srgb, var(--reel-accent) 75%, transparent),
-    0 0 calc(14px + var(--vocal-glow, 0) * 34px)
-      color-mix(in srgb, var(--reel-accent) 34%, transparent);
-}
-
-.ae-canvas-stage.is-inverted .ae-world-word.is-active .ae-world-word-text {
-  text-shadow:
-    calc(var(--drop-drive, 0) * var(--kick, 0) * -3px) 0 0 rgba(255, 255, 255, 0.55),
-    calc(var(--drop-drive, 0) * var(--kick, 0) * 3px) 0 0 rgba(0, 0, 0, 0.35);
-}
-
-/* Drop Overdrive pulse on viewfinder marks */
-.ae-canvas-stage .ae-viewfinder-mark {
-  opacity: calc(0.32 + var(--drop-drive, 0) * 0.55);
-  transform: scale(calc(1 + var(--drop-drive, 0) * var(--kick, 0) * 0.14));
-  transition: opacity 0.14s ease-out, transform 0.12s ease-out;
-}
-
-/* 3. Mixed Media Floating Parallax Cover Card (sits deep behind lyrics, never obstructs text) */
-.ae-floating-cover {
-  position: fixed;
-  width: clamp(92px, 11vw, 148px);
-  aspect-ratio: 1 / 1;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
-  opacity: 0.36;
-  pointer-events: none;
-  z-index: 0;
-  animation: aeFloatingCoverIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-.ae-canvas-stage.is-inverted .ae-floating-cover {
-  border-color: rgba(7, 7, 9, 0.24);
-  opacity: 0.28;
-  mix-blend-mode: multiply;
-}
-
-.ae-floating-cover.pos-top-left {
-  top: 10vh;
-  left: 7vw;
-  transform: perspective(700px) rotateY(14deg) rotateZ(-5deg)
-    translate3d(calc(var(--cam-x, 0) * -0.05px), calc(var(--cam-y, 0) * -0.05px), 0);
-}
-
-.ae-floating-cover.pos-bottom-right {
-  bottom: 16vh;
-  right: 7vw;
-  transform: perspective(700px) rotateY(-14deg) rotateZ(5deg)
-    translate3d(calc(var(--cam-x, 0) * -0.05px), calc(var(--cam-y, 0) * -0.05px), 0);
-}
-
-.ae-floating-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-@keyframes aeFloatingCoverIn {
-  from {
-    opacity: 0;
-    filter: saturate(0.4);
-  }
-  to {
-    filter: saturate(1.1);
-  }
-}
-
-/* 4. Interactive 3D Camera Parallax Viewport */
 .ae-camera-viewport {
   perspective: 1200px;
 }
@@ -2131,78 +2037,47 @@ body,
     scale(
       calc(
         var(--cam-zoom, 1) +
-        var(--beat, 0) * 0.045 +
-        var(--energy, 0) * 0.03 +
-        var(--kick, 0) * 0.04 +
-        var(--drop-drive, 0) * 0.045
+        var(--beat, 0) * 0.04 +
+        var(--energy, 0) * 0.025 +
+        var(--kick, 0) * 0.03
       )
     )
     rotate(calc(var(--cam-rot, 0) * -1deg))
     translate3d(calc(var(--cam-x, 0) * -1px), calc(var(--cam-y, 0) * -1px), 0);
 }
 
-/* 5. Ultra-thin Live 24-Bar FFT Spectrum Ribbon during vocals */
-.ae-live-ribbon {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: flex-end;
-  gap: 5px;
-  height: 22px;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0.48;
-  transition: opacity 0.25s ease;
+/* Clean crisp active word & typed vowel repetition (zero glow box seams, zero bounce) */
+.ae-world-word.is-active .ae-letter-mask {
+  overflow: visible;
 }
 
-.stage-root:has(.hud-layer.is-visible) .ae-live-ribbon {
-  opacity: 0;
-}
-
-.ae-live-ribbon-bar {
-  display: block;
-  width: 2.5px;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--ae-ink);
-  transform: scaleY(0.14);
-  transform-origin: bottom center;
-  will-change: transform;
-}
-
-/* ==========================================================================
-   Vocal Sustain / Stretch Animation (live FFT sustain + long-note words)
-   ========================================================================== */
 .ae-canvas-stage .ae-world-word.is-active .ae-world-word-text {
-  letter-spacing: calc(-0.04em + var(--vocal-sustain, 0) * 0.22em);
+  text-shadow: none;
+  letter-spacing: calc(-0.04em + var(--vocal-sustain, 0) * 0.12em);
   transition:
-    letter-spacing 0.16s ease-out,
+    letter-spacing 0.18s ease-out,
     transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.22s ease,
     color 0.16s ease;
 }
 
-/* Higher specificity so Vocal Stretch cleanly overrides per-variant short entrance animations */
 .ae-canvas-stage .ae-world-word.variant-solid.is-vocal-stretch.is-active .ae-world-word-text,
 .ae-canvas-stage .ae-world-word.variant-outline.is-vocal-stretch.is-active .ae-world-word-text,
 .ae-canvas-stage .ae-world-word.variant-serif.is-vocal-stretch.is-active .ae-world-word-text,
 .ae-canvas-stage .ae-world-word.variant-hero.is-vocal-stretch.is-active .ae-world-word-text {
+  text-shadow: none;
   font-variation-settings:
     'wght' var(--vf-wght, 820),
-    'wdth' 151;
-  animation: aeVocalWordLift 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    'wdth' 135;
+  animation: none;
 }
 
-/* Typed vowel repetition ("weirdo" -> "w e e e e i r d o o o o"):
-   each character types in sequentially while active; echo vowels collapse cleanly once spoken */
 .ae-world-word.is-vocal-stretch .ae-letter-mask.is-echo-vowel-mask {
   display: inline-block;
   overflow: hidden;
   max-width: 0;
   opacity: 0;
-  transition: max-width 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  transition: max-width 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
 }
 
 .ae-world-word.is-vocal-stretch.is-active .ae-letter-mask.is-echo-vowel-mask {
@@ -2215,75 +2090,50 @@ body,
 
 .ae-canvas-stage .ae-world-word.has-letter-split.is-vocal-stretch.is-active .ae-letter.ae-vocal-typed-char {
   display: inline-block;
-  animation: aeVocalTypePop 0.16s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--li, 0) * 55ms) both;
+  animation: aeVocalTypePop 0.14s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--li, 0) * 55ms) both;
 }
 
 .ae-canvas-stage .ae-world-word.has-letter-split.is-vocal-stretch.is-active .ae-letter.is-echo-vowel {
-  opacity: 0.88;
-}
-
-@keyframes aeVocalWordLift {
-  0% {
-    transform: scale(0.96);
-  }
-  100% {
-    transform: scale(1.02);
-  }
+  opacity: 0.92;
 }
 
 @keyframes aeVocalTypePop {
   0% {
     opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.72);
-  }
-  70% {
-    opacity: 1;
-    transform: translate3d(0, -2px, 0) scale(1.06);
+    transform: translate3d(0, 10px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.ae-canvas-stage.is-dark .ae-world-word.is-vocal-stretch.is-active .ae-world-word-text {
-  text-shadow:
-    0 0 calc(20px + var(--vocal-sustain, 0.45) * 48px)
-      color-mix(in srgb, var(--reel-accent) 78%, transparent),
-    0 0 calc(36px + var(--vocal-glow, 0.35) * 56px)
-      color-mix(in srgb, var(--reel-primary) 55%, transparent);
-}
-
 .ae-world-word.is-vocal-stretch.is-active .ae-word-clone.clone-up {
-  animation: aeVocalCloneSpreadUp 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: aeVocalCloneSpreadUp 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .ae-world-word.is-vocal-stretch.is-active .ae-word-clone.clone-down {
-  animation: aeVocalCloneSpreadDown 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: aeVocalCloneSpreadDown 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes aeVocalCloneSpreadUp {
   0% {
-    opacity: 0.55;
-    transform: translate3d(0, 0, 0) scaleX(1);
-    letter-spacing: -0.02em;
+    opacity: 0.4;
+    transform: translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-28px, -26px, 0) scaleX(1.36);
-    letter-spacing: 0.24em;
+    transform: translate3d(-18px, -22px, 0);
   }
 }
 
 @keyframes aeVocalCloneSpreadDown {
   0% {
-    opacity: 0.55;
-    transform: translate3d(0, 0, 0) scaleX(1);
-    letter-spacing: -0.02em;
+    opacity: 0.4;
+    transform: translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(28px, 26px, 0) scaleX(1.36);
-    letter-spacing: 0.24em;
+    transform: translate3d(18px, 22px, 0);
   }
 }

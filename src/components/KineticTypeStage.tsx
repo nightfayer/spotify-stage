@@ -72,7 +72,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
 }: KineticTypeStageProps) {
   const topProgressFillRef = useRef<HTMLDivElement | null>(null);
   const eqBarRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const liveRibbonRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const stageLocalRef = useRef<HTMLDivElement | null>(null);
   const pointerTargetRef = useRef<{ x: number; y: number; activeAt: number }>({
     x: 0,
@@ -83,10 +82,9 @@ export const KineticTypeStage = memo(function KineticTypeStage({
   const [viewportScale, setViewportScale] = useState(getViewportScale);
 
   // Unified 60+ FPS GPU-composited audio-reactive driver:
-  // 1) Variable font morphing (wght + wdth from live FFT bass/energy)
-  // 2) Vocal mid-band bloom & Section Drop Overdrive (--vocal-glow, --drop-drive)
-  // 3) Live 24-bar thin FFT ribbon during lyrics + 16-bar mirrored FFT during interludes
-  // 4) Interactive 3D mouse parallax + autonomous ambient camera breathing
+  // 1) Variable font morphing (wght + wdth from live FFT bass/vocal)
+  // 2) 16-bar mirrored FFT during instrumental interludes
+  // 3) Interactive 3D mouse parallax + autonomous ambient camera breathing
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
       const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
@@ -103,7 +101,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
     let smoothVocal = 0;
     let sustainTimerMs = 0;
     let smoothSustain = 0;
-    let smoothDrop = 0;
     let lastWght = -1;
     let lastWdth = -1;
 
@@ -135,23 +132,12 @@ export const KineticTypeStage = memo(function KineticTypeStage({
             const amp = spec[binIdx] / 255;
             bar.style.transform = `scaleY(${(0.14 + amp * 1.35).toFixed(3)})`;
           }
-        } else {
-          for (let i = 0; i < 24; i++) {
-            const bar = liveRibbonRefs.current[i];
-            if (!bar) continue;
-            const distFromCenter = Math.abs(i - 11.5) / 11.5;
-            const binIdx = Math.min(63, Math.floor(distFromCenter * 50));
-            const amp = spec[binIdx] / 255;
-            bar.style.transform = `scaleY(${(0.12 + amp * 1.45).toFixed(3)})`;
-          }
         }
       }
 
-      // Fast attack, smooth musical release for variable axes & drop overdrive
       smoothBass += (rawBass - smoothBass) * (rawBass > smoothBass ? 0.35 : 0.14);
       smoothVocal += (rawVocal - smoothVocal) * (rawVocal > smoothVocal ? 0.3 : 0.14);
 
-      // Vocal Sustain detector: uses smoothed mid-band energy so vibrato doesn't reset the hold timer
       if (smoothVocal > 0.16) {
         sustainTimerMs = Math.min(1400, sustainTimerMs + dtMs);
       } else {
@@ -159,9 +145,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
       }
       const fftSustain = sustainTimerMs > 180 ? Math.min(1, (sustainTimerMs - 180) / 520) : 0;
       smoothSustain += (fftSustain - smoothSustain) * (fftSustain > smoothSustain ? 0.25 : 0.12);
-
-      const dropTarget = smoothBass > 0.56 ? Math.min(1, (smoothBass - 0.52) * 2.6) : 0;
-      smoothDrop += (dropTarget - smoothDrop) * (dropTarget > smoothDrop ? 0.32 : 0.08);
 
       // Interactive mouse 3D tilt (±3.2°) with fallback to gentle autonomous breathing after 4s idle
       const ptr = pointerTargetRef.current;
@@ -174,7 +157,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
       const stage = stageLocalRef.current;
       if (stage) {
         const wght = Math.round(580 + smoothBass * 310);
-        // Stretch width axis aggressively up to 151 on sustained vocal notes
         const wdth = Math.min(151, Math.round(92 + smoothBass * 20 + smoothVocal * 10 + smoothSustain * 48));
         if (Math.abs(wght - lastWght) >= 4) {
           lastWght = wght;
@@ -184,9 +166,7 @@ export const KineticTypeStage = memo(function KineticTypeStage({
           lastWdth = wdth;
           stage.style.setProperty('--vf-wdth', String(wdth));
         }
-        stage.style.setProperty('--vocal-glow', smoothVocal.toFixed(3));
         stage.style.setProperty('--vocal-sustain', smoothSustain.toFixed(3));
-        stage.style.setProperty('--drop-drive', smoothDrop.toFixed(3));
         stage.style.setProperty('--tilt-x', `${(smoothTiltX * 3.2).toFixed(2)}deg`);
         stage.style.setProperty('--tilt-y', `${(-smoothTiltY * 2.6).toFixed(2)}deg`);
       }
@@ -341,10 +321,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
     } as React.CSSProperties;
   }, [focusWord, isPhraseEndPullBack, viewportScale]);
 
-  const lineNumLabel = String(lineIndex + 1).padStart(2, '0');
-  const showFloatingCover = !isInterlude && Boolean(track.coverUrl) && lineIndex % 2 === 0;
-  const coverCornerCls = lineIndex % 4 === 0 ? 'pos-top-left' : 'pos-bottom-right';
-
   return (
     <div
       ref={(node) => {
@@ -363,7 +339,7 @@ export const KineticTypeStage = memo(function KineticTypeStage({
         } as React.CSSProperties
       }
     >
-      {/* Digital Vagueness atmospheric light bleed (dark frames only, parallax-coupled) */}
+      {/* Subtle atmospheric light bleed on dark frames */}
       {!isInverted && <div className="ae-ambient-glow" style={cameraStyle} aria-hidden="true" />}
 
       {/* Razor-thin top progress hairline */}
@@ -373,22 +349,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
 
       {/* AE Diagonal Shutter Wipe Cut on Dark <-> Color inversion flips */}
       {wipeTick > 0 && <div key={`wipe-${wipeTick}`} className="ae-color-wipe" aria-hidden="true" />}
-
-      {/* Subtle Editorial Viewfinder Crosshairs, Parallax Line Number & Mixed-Media Floating Cover */}
-      {!isInterlude && (
-        <div className="ae-parallax-backdrop" style={cameraStyle} aria-hidden="true">
-          <span className="ae-watermark-num">{lineNumLabel}</span>
-          {showFloatingCover && track.coverUrl && (
-            <div className={`ae-floating-cover ${coverCornerCls}`}>
-              <img src={track.coverUrl} alt="" crossOrigin="anonymous" referrerPolicy="no-referrer" />
-            </div>
-          )}
-          <span className="ae-viewfinder-mark top-left">+</span>
-          <span className="ae-viewfinder-mark top-right">LN // {lineNumLabel}</span>
-          <span className="ae-viewfinder-mark bottom-left">+</span>
-          <span className="ae-viewfinder-mark bottom-right">+</span>
-        </div>
-      )}
 
       {/* Signature Intro / Interlude Pulsing Circle + Live 16-Bar FFT Ribbon OR Continuous 2D Camera */}
       {isInterlude ? (
@@ -521,18 +481,6 @@ export const KineticTypeStage = memo(function KineticTypeStage({
                 </div>
               );
             })}
-          </div>
-          {/* Ultra-thin live 24-bar FFT spectrum ribbon active during vocals */}
-          <div className="ae-live-ribbon" aria-hidden="true">
-            {Array.from({ length: 24 }).map((_, idx) => (
-              <span
-                key={idx}
-                ref={(el) => {
-                  liveRibbonRefs.current[idx] = el;
-                }}
-                className="ae-live-ribbon-bar"
-              />
-            ))}
           </div>
         </div>
       )}
